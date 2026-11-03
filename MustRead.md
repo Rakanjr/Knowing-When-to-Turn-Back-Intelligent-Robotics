@@ -8,8 +8,8 @@ Read this before you write any code. It takes about 10 minutes, and it explains 
 
 | Repo | What it's for |
 |---|---|
-| `intelligent-robotics` (this one) | Where we work. Messy, unfinished code is fine here. |
-| `intelligent-robotics-final` | Only the finished, working version, for the presentation and submission. |
+| `Knowing-When-to-Turn-Back-Intelligent-Robotics` (this one) | Where we work. Messy, unfinished code is fine here. |
+| `Knowing-When-to-Turn-Back-Intelligent-Robotics-Final` | Only the finished, working version, for the presentation and submission. |
 
 **Why:** at the end we want a clean copy that definitely works and has no half-finished experiments in it. Keeping it separate means nothing we try during development can break what we hand in. When everything works, `main` from this repo is pushed to the final repo and tagged `v1.0`.
 
@@ -160,8 +160,8 @@ Each of us has `team/<name>/README.md` with headings for what you built, how it 
 2. Sign in to GitHub on your computer: install the GitHub CLI and run `gh auth login`. Your GitHub password won't work for Git.
 3. Clone the repo and switch to your branch:
    ```bash
-   git clone https://github.com/<owner>/intelligent-robotics.git
-   cd intelligent-robotics
+   git clone https://github.com/Rakanjr/Knowing-When-to-Turn-Back-Intelligent-Robotics.git
+   cd Knowing-When-to-Turn-Back-Intelligent-Robotics
    git checkout dev/yourname
    pip install -r requirements.txt
    ```

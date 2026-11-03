@@ -78,4 +78,4 @@ Each run adds one row to `results/runs.csv`.
 5. When everything works together, `development` is merged into `main`.
 
 ## Final version
-The finished, working code is published separately in `intelligent-robotics-final`.
+The finished, working code is published separately in `Knowing-When-to-Turn-Back-Intelligent-Robotics-Final`.
