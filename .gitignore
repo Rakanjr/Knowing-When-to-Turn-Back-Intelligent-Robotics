@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Webots creates these per world; they change every time you open it
+worlds/.*.wbproj
+worlds/.*.jpg
+
+# Run results (DECIDE: commit the final results tables, ignore test runs?)
+results/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
