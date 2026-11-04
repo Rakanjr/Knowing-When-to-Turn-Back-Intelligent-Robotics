@@ -168,6 +168,7 @@ Each of us has `team/<name>/README.md` with headings for what you built, how it 
 4. In Webots, open `worlds/test_office.wbt` and press play. The robot should drive around, and the console should print a status line every 5 seconds.
 5. Read `robot/interfaces.py` and your own module's file.
 6. Start replacing your dummy with the real version.
+7. If you use an AI assistant, give it `AGENTS.md`. It explains the project, your folder, the conventions and the rules, so its suggestions fit with everyone else's code.
 
 ---
 

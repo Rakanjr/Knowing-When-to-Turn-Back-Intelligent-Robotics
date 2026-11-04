@@ -4,6 +4,7 @@ Uncertainty-aware battery-limited exploration in Webots. Intelligent Robotics, G
 A wheeled robot explores an office it has never seen, builds a map with particle filter SLAM, and returns to its charger before the battery runs out. It keeps more battery in reserve when it is less sure of its position.
 
 > **New to the repo? Read [MustRead.md](MustRead.md) first.** It explains how the repo is set up and why.
+> **Using an AI assistant?** Give it [AGENTS.md](AGENTS.md). Cursor, Copilot, Codex and Claude Code read it automatically; for ChatGPT or Claude in the browser, attach it at the start of the chat and say which member you are.
 
 ## Getting started
 1. Install **Webots R2025a** and **Python 3 (64-bit)**. Everyone uses the same versions.
