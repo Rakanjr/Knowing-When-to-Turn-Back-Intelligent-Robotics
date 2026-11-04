@@ -156,18 +156,75 @@ Each of us has `team/<name>/README.md` with headings for what you built, how it 
 
 ## 10. Your first steps after accepting the invite
 
-1. Install **Webots R2025a** and **64-bit Python 3** (the same version as everyone else).
-2. Sign in to GitHub on your computer: install the GitHub CLI and run `gh auth login`. Your GitHub password won't work for Git.
-3. Clone the repo and switch to your branch:
-   ```bash
-   git clone https://github.com/Rakanjr/Knowing-When-to-Turn-Back-Intelligent-Robotics.git
-   cd Knowing-When-to-Turn-Back-Intelligent-Robotics
-   git checkout dev/yourname
-   pip install -r requirements.txt
+### Step 1. Install Webots and Python
+Install **Webots R2025a** and **64-bit Python 3**.
+
+**Why:** world files from different Webots versions don't always open, and Webots needs 64-bit Python.
+
+### Step 2. Sign in to GitHub on your computer
+Install the GitHub CLI (cli.github.com), then run:
+```bash
+gh auth login
+```
+Choose **GitHub.com**, then **HTTPS**, then **Yes** to authenticating Git, then **Login with a web browser**.
+
+**Why:** GitHub no longer accepts your password for Git. Without this, `git clone` fails with "Password authentication is not supported".
+
+### Step 3. Clone the repo and switch to your branch
+```bash
+git clone https://github.com/Rakanjr/Knowing-When-to-Turn-Back-Intelligent-Robotics.git
+cd Knowing-When-to-Turn-Back-Intelligent-Robotics
+git checkout dev/yourname
+```
+
+### Step 4. Make a Python environment for the project
+Run this from the repo folder.
+
+**Mac:**
+```bash
+python3 -m venv ~/venvs/robotics
+~/venvs/robotics/bin/pip install -r requirements.txt
+```
+Your Python path for step 5 is `/Users/<your-username>/venvs/robotics/bin/python`.
+
+**Windows (Git Bash):**
+```bash
+python -m venv ~/venvs/robotics
+~/venvs/robotics/Scripts/pip install -r requirements.txt
+```
+Your Python path for step 5 is `C:\Users\<your-username>\venvs\robotics\Scripts\python.exe`.
+
+**Why:** our code needs numpy, and Webots runs it with whichever Python you point it at. A separate environment keeps the project's packages in one place.
+
+### Step 5. Point Webots at that Python
+In Webots, go to **Tools > Preferences > General > Python command** (on Mac: **Webots > Preferences**). Paste your path from step 4 and click **OK**.
+
+If you skip this, you'll see `No module named 'numpy'` when you press play.
+
+### Step 6. Open the world and press play
+1. Go to **File > Open World**, open the repo folder, then `worlds`, and choose `test_office.wbt`.
+2. The first time, Webots downloads the robot and room models from GitHub. If the console shows "Cannot download" warnings, use **File > Reload World** once or twice until they stop. They're network hiccups, not errors in our code.
+3. Press **play**. The robot should drive around and turn away from walls, and the console should print:
    ```
-4. In Webots, open `worlds/test_office.wbt` and press play. The robot should drive around, and the console should print a status line every 5 seconds.
-5. Read `robot/interfaces.py` and your own module's file.
-6. Start replacing your dummy with the real version.
+   [explorer] preset=small seed=0 version=true_pose timestep=32 ms, lidar beams=360
+   [explorer] t=    5.1s  state=explore  battery=  99.6  ...
+   ```
+4. If the robot is hard to see (it's only 14 cm across), select **TurtleBot3Burger** in the scene tree on the left, right-click it, and choose **Move Viewpoint to Object**.
+
+If you see those lines, you're set up.
+
+### Step 7. Give your AI assistant the context file
+If you use an AI assistant, give it `AGENTS.md`. Cursor, Copilot, Codex and Claude Code read it automatically. For ChatGPT or Claude in the browser, attach it at the start of the chat and say which member you are.
+
+**Why:** it explains the project, your folder, the conventions and the rules, so the assistant's code fits with everyone else's.
+
+### Step 8. Start on your part
+1. Read `robot/interfaces.py` and your own module's file.
+2. Start replacing your dummy with the real version.
+
+### Two things to know about Webots
+- **Don't save the world after moving things.** If Webots asks to save after you've moved or changed something in a test, click **Don't Save**. To undo an accidental save, run `git checkout worlds/test_office.wbt`.
+- **Keep the `https://` links at the top of the world file.** Changing them to `webots://` makes everything disappear on the Mac version of Webots.
 
 ---
 
