@@ -225,6 +225,10 @@ If you use an AI assistant, give it `AGENTS.md`. Cursor, Copilot, Codex and Clau
 ### Two things to know about Webots
 - **Don't save the world after moving things.** If Webots asks to save after you've moved or changed something in a test, click **Don't Save**. To undo an accidental save, run `git checkout worlds/test_office.wbt`.
 - **Keep the `https://` links at the top of the world file.** Changing them to `webots://` makes everything disappear on the Mac version of Webots.
+4. In Webots, open `worlds/test_office.wbt` and press play. The robot should drive around, and the console should print a status line every 5 seconds.
+5. Read `robot/interfaces.py` and your own module's file.
+6. Start replacing your dummy with the real version.
+7. If you use an AI assistant, give it `AGENTS.md`. It explains the project, your folder, the conventions and the rules, so its suggestions fit with everyone else's code.
 
 ---
 
