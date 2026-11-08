@@ -53,7 +53,7 @@ Edit the [Google Sheet](https://docs.google.com/spreadsheets/d/1frFnH4ZUbogk6ilg
 
 The workflow `.github/workflows/sync-timeline.yml` runs on GitHub:
 
-- **Every hour,** at about 23 minutes past. GitHub sometimes starts scheduled runs 10 to 30 minutes late.
+- **Every hour,** 
 - **On demand:** go to **Actions > Sync timeline from Google Sheet > Run workflow** to update straight away.
 
 Each run downloads the sheet, rebuilds `timeline.html`, and commits to `main`, but only if the sheet changed.
