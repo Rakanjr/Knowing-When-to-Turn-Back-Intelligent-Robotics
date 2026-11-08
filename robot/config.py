@@ -94,6 +94,14 @@ LOOKAHEAD_M = 0.30        # pure pursuit look-ahead distance
 OBSTACLE_STOP_M = 0.20    # stop and turn if something is closer than this ahead
 WANDER_TURN_M = 0.40      # draft controller turns away below this
 
+# Planner (Rakan)
+ROBOT_RADIUS_M = 0.11       # half the Burger's diagonal (~14 x 18 cm); paths never get closer than this to an obstacle
+OCC_FREE_MAX = 0.35         # DECIDE: map cell is free below this probability
+OCC_OCCUPIED_MIN = 0.65     # DECIDE: map cell is occupied above this; in between = unknown
+PLAN_RESOLUTION_M = 0.10    # DECIDE: planner grid cell size, a whole multiple of MAP_RESOLUTION_M
+MIN_FRONTIER_SIZE_M = 0.30  # DECIDE: ignore frontiers shorter than this (wider than the robot)
+FRONTIER_SWITCH_M = 1.0     # DECIDE: only change target if the new one is this much closer
+
 # --------------------------------------------------------------------------
 # Battery (Yuhao)
 # DECIDE: units and drain values. Placeholders give roughly 15-20 minutes of
