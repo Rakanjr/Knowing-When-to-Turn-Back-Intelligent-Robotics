@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Group 1 Project Timeline</title>
+<style>
+/* Layout: a plain spreadsheet-style Gantt. Title, a small deliverables table, one day-per-column chart, notes. */
+:root {
+  --bg: #FFFFFF;
+  --fg: #222222;
+  --muted: #666666;
+  --grid: #D9D9D9;
+  --head: #F2F2F2;
+  --weekend: #F7F7F7;
+  --p1: #5B8DC9;
+  --p2: #E6A23C;
+  --p3: #6AAA64;
+  --red: #CC3333;
+  --font: Arial, "Helvetica Neue", Helvetica, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1E1E1E; --fg: #E6E6E6; --muted: #A0A0A0; --grid: #3A3A3A; --head: #2A2A2A; --weekend: #242424;
+    --p1: #6E9DD6; --p2: #E0A34A; --p3: #78B872; --red: #E05A5A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1E1E1E; --fg: #E6E6E6; --muted: #A0A0A0; --grid: #3A3A3A; --head: #2A2A2A; --weekend: #242424;
+  --p1: #6E9DD6; --p2: #E0A34A; --p3: #78B872; --red: #E05A5A;
+  color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font); font-size: 14px; line-height: 1.45; }
+.page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding-block: 28px 40px;
+  padding-left: 16px;
+  padding-right: 16px;
+}
+.page > * { min-width: 0; }
+h1 { font-size: 24px; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 24px; }
+h2 { font-size: 16px; margin: 28px 0 8px; }
+
+.wrap { overflow-x: auto; }
+table { border-collapse: collapse; }
+th, td { border: 1px solid var(--grid); }
+th { background: var(--head); font-weight: bold; text-align: left; }
+
+/* Deliverables */
+.deliv th, .deliv td { padding: 6px 10px; vertical-align: top; }
+.deliv td.date { white-space: nowrap; }
+
+/* Gantt */
+.gantt { font-size: 13px; }
+.gantt th, .gantt td { padding: 0; height: 26px; }
+.gantt .task { position: sticky; left: 0; background: var(--bg); padding: 3px 8px; min-width: 260px; max-width: 260px; z-index: 1; }
+.gantt th.task { background: var(--head); z-index: 2; }
+.gantt .who, .gantt .when { padding: 3px 8px; white-space: nowrap; color: var(--muted); }
+.gantt th.who, .gantt th.when { color: var(--fg); }
+.gantt .wk { text-align: center; font-weight: normal; white-space: nowrap; padding: 3px 2px; }
+.gantt .day { width: 22px; min-width: 22px; text-align: center; font-weight: normal; font-size: 11px; line-height: 1.2; padding: 2px 0; }
+.gantt .day small { display: block; color: var(--muted); font-size: 10px; }
+.gantt .we { background: var(--weekend); }
+.gantt th.day.we { background: var(--head); color: var(--muted); }
+.gantt tr.phase td { background: var(--head); font-weight: bold; }
+.gantt tr.phase td.task { background: var(--head); }
+.gantt td.fill { background: var(--c); }
+.gantt td.ms { text-align: center; color: var(--c); font-size: 14px; }
+.gantt td.buffer { background: repeating-linear-gradient(135deg, var(--grid) 0 3px, transparent 3px 6px); }
+.gantt .now { box-shadow: inset 2px 0 0 var(--red); }
+.gantt th.day.now { background: var(--red); color: #FFFFFF; }
+.gantt th.day.now small { color: #FFFFFF; }
+
+.key { color: var(--muted); margin: 8px 0 0; font-size: 13px; }
+.key span { display: inline-block; width: 12px; height: 12px; vertical-align: -2px; margin: 0 4px 0 12px; }
+.key span:first-child { margin-left: 0; }
+
+.gantt td.who.edit { padding: 0 4px; }
+.gantt td.who input {
+  width: 100%; min-width: 110px; box-sizing: border-box;
+  font: inherit; color: var(--fg); background: transparent;
+  border: 0; border-bottom: 1px dashed var(--muted); padding: 3px 4px;
+}
+.gantt td.who input:hover { background: var(--head); }
+.gantt td.who input:focus { outline: 2px solid var(--p1); outline-offset: -2px; border-bottom-color: transparent; background: var(--bg); }
+.edit-hint { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+ul.notes { margin: 0; padding-left: 20px; max-width: 80ch; }
+ul.notes li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <h1>Group 1: Project Timeline</h1>
+  <p class="sub">Knowing When to Turn Back · Intelligent Robotics · built from the Google Sheet on 8 Nov 2026</p>
+
+  <h2>Deliverables</h2>
+  <div class="wrap">
+    <table class="deliv">
+      <tr><th>Deliverable</th><th>What</th><th>Our target</th><th>Deadline</th></tr>
+      <tr><td>Code</td><td>Complete working code on GitHub (main branch, pushed to the Final repo as v1.0)</td><td class="date">Tue 17 Nov</td><td class="date">Tue 1 Dec</td></tr>
+      <tr><td>Report</td><td>Max 4 pages, conference style (IEEE), plus 1 page on responsible use of AI</td><td class="date">Mon 23 Nov</td><td class="date">Tue 1 Dec</td></tr>
+      <tr><td>Viva</td><td>15 min presentation with slides, every member presents their part</td><td class="date">Sun 29 Nov</td><td class="date">Slides 1 Dec, viva 7–11 Dec</td></tr>
+    </table>
+  </div>
+
+  <h2>Gantt chart</h2>
+  <div class="wrap">
+    <table class="gantt" id="gantt"></table>
+  </div>
+  <p class="key"><span style="background: var(--p1)"></span>Phase 1 <span style="background: var(--p2)"></span>Phase 2 <span style="background: var(--p3)"></span>Phase 3 <span style="background: var(--red)"></span>Deadline / viva &nbsp; ◆ milestone &nbsp; red line = today</p>
+
+  <h2>Notes</h2>
+  <ul class="notes">
+    <li>Weeks run Monday to Sunday. Phase 1 starts on Sun 8 Nov.</li>
+    <li>The report is written alongside testing: intro and method first, results once the graphs are ready.</li>
+    <li>To change the chart, edit the Google Sheet. This page is rebuilt from it automatically every hour.</li>
+    <li><b>Pick the reserve setting (18 Nov):</b> the robot keeps extra battery as a safety margin, which grows when it is unsure where it is. Too small and it runs out on the way home; too big and it turns back too early. We try a few settings on practice offices (seeds 100–104), keep the best, then run the real tests on different offices (seeds 0–9), so the results are a fair test.</li>
+    <li>Tasks marked "All" still need a lead. Agree them at the next meeting.</li>
+    <li>The exact viva slot in week 11 is still to be confirmed.</li>
+  </ul>
+</div>
+
+<script>
+(function () {
+  const FIRST = "2026-11-06", LAST = "2026-12-11", WEEK6 = "2026-11-02";
+  const DAY = 86400000;
+  const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const DOW = ["S","M","T","W","T","F","S"];
+  const d = (iso) => { const [y, m, dd] = iso.split("-").map(Number); return new Date(Date.UTC(y, m - 1, dd)); };
+  const start = d(FIRST);
+  const n = Math.round((d(LAST) - start) / DAY) + 1;
+  const ix = (iso) => Math.round((d(iso) - start) / DAY);
+  const day = (k) => new Date(start.getTime() + k * DAY);
+  const fmt = (iso) => { const x = d(iso); return x.getUTCDate() + " " + MON[x.getUTCMonth()]; };
+  const range = (a, b) => a === b ? fmt(a) : (d(a).getUTCMonth() === d(b).getUTCMonth() ? d(a).getUTCDate() + "–" + fmt(b) : fmt(a) + " – " + fmt(b));
+
+  const rows = [
+ {
+  "ms": "2026-11-06",
+  "name": "Setup meeting: Webots and implementation plan (done)",
+  "who": "All",
+  "c": "var(--fg)"
+ },
+ {
+  "phase": "Phase 1: Build and integrate",
+  "s": "2026-11-08",
+  "e": "2026-11-17"
+ },
+ {
+  "name": "Cost map, frontiers, A* route home",
+  "who": "Rakan",
+  "s": "2026-11-08",
+  "e": "2026-11-15",
+  "c": "var(--p1)"
+ },
+ {
+  "name": "Odometry, pure pursuit, obstacle avoidance",
+  "who": "Jidnyesh",
+  "s": "2026-11-08",
+  "e": "2026-11-15",
+  "c": "var(--p1)"
+ },
+ {
+  "name": "SLAM localisation: motion model, particle scoring",
+  "who": "Bhavan",
+  "s": "2026-11-08",
+  "e": "2026-11-15",
+  "c": "var(--p1)"
+ },
+ {
+  "name": "SLAM mapping and uncertainty measure",
+  "who": "Kangbo",
+  "s": "2026-11-08",
+  "e": "2026-11-15",
+  "c": "var(--p1)"
+ },
+ {
+  "name": "Battery model and turn-back decision",
+  "who": "Yuhao",
+  "s": "2026-11-08",
+  "e": "2026-11-15",
+  "c": "var(--p1)"
+ },
+ {
+  "name": "Office generator (4 presets) and batch runner",
+  "who": "Abdullah",
+  "s": "2026-11-08",
+  "e": "2026-11-15",
+  "c": "var(--p1)"
+ },
+ {
+  "name": "Merge into development, fix integration issues",
+  "who": "All",
+  "s": "2026-11-16",
+  "e": "2026-11-17",
+  "c": "var(--p1)"
+ },
+ {
+  "ms": "2026-11-17",
+  "name": "Full loop working on development",
+  "who": "All",
+  "c": "var(--p1)"
+ },
+ {
+  "phase": "Phase 2: Test and write",
+  "s": "2026-11-18",
+  "e": "2026-11-23"
+ },
+ {
+  "name": "Pick the reserve setting on practice offices",
+  "who": "Yuhao, Kangbo",
+  "s": "2026-11-18",
+  "e": "2026-11-18",
+  "c": "var(--p2)"
+ },
+ {
+  "name": "Test runs: baseline, ours, true position (4 presets × 10 seeds)",
+  "who": "Abdullah + all",
+  "s": "2026-11-19",
+  "e": "2026-11-21",
+  "c": "var(--p2)"
+ },
+ {
+  "name": "Results graphs and tables",
+  "who": "Abdullah",
+  "s": "2026-11-21",
+  "e": "2026-11-22",
+  "c": "var(--p2)"
+ },
+ {
+  "name": "Report: introduction, related work, method",
+  "who": "All",
+  "s": "2026-11-18",
+  "e": "2026-11-20",
+  "c": "var(--p2)"
+ },
+ {
+  "name": "Report: results, discussion, conclusion",
+  "who": "All",
+  "s": "2026-11-21",
+  "e": "2026-11-22",
+  "c": "var(--p2)"
+ },
+ {
+  "name": "Responsible use of AI page",
+  "who": "All",
+  "s": "2026-11-20",
+  "e": "2026-11-22",
+  "c": "var(--p2)"
+ },
+ {
+  "name": "Code tidy-up, merge to main, push Final repo (v1.0)",
+  "who": "All",
+  "s": "2026-11-22",
+  "e": "2026-11-23",
+  "c": "var(--p2)"
+ },
+ {
+  "name": "Proofread, IEEE format, 4-page check",
+  "who": "All",
+  "s": "2026-11-23",
+  "e": "2026-11-23",
+  "c": "var(--p2)"
+ },
+ {
+  "ms": "2026-11-23",
+  "name": "Report complete, final code pushed (v1.0)",
+  "who": "All",
+  "c": "var(--p2)"
+ },
+ {
+  "phase": "Phase 3: Viva prep",
+  "s": "2026-11-24",
+  "e": "2026-11-29"
+ },
+ {
+  "name": "Record demo clips of the robot (backup for the viva)",
+  "who": "All",
+  "s": "2026-11-24",
+  "e": "2026-11-25",
+  "c": "var(--p3)"
+ },
+ {
+  "name": "Make slides: 15 min, each member presents their part",
+  "who": "All",
+  "s": "2026-11-24",
+  "e": "2026-11-27",
+  "c": "var(--p3)"
+ },
+ {
+  "name": "Rehearse and time the talk",
+  "who": "All",
+  "s": "2026-11-28",
+  "e": "2026-11-29",
+  "c": "var(--p3)"
+ },
+ {
+  "ms": "2026-11-29",
+  "name": "Everything done (team target)",
+  "who": "All",
+  "c": "var(--p3)"
+ },
+ {
+  "phase": "Deadlines"
+ },
+ {
+  "name": "Buffer",
+  "who": "",
+  "s": "2026-11-30",
+  "e": "2026-12-01",
+  "buffer": true
+ },
+ {
+  "ms": "2026-12-01",
+  "name": "Submission deadline: code, report, slides",
+  "who": "",
+  "c": "var(--red)"
+ },
+ {
+  "name": "Viva (exact slot to be confirmed)",
+  "who": "All",
+  "s": "2026-12-07",
+  "e": "2026-12-11",
+  "c": "var(--red)"
+ }
+];
+
+  const now = new Date();
+  const todayIso = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+  const today = ix(todayIso);
+  const isWe = (k) => { const w = day(k).getUTCDay(); return w === 0 || w === 6; };
+  const dayCls = (k) => (isWe(k) ? "we" : "") + (k === today ? " now" : "");
+
+  let h = "";
+  // Week row (weeks run Monday to Sunday; week 6 starts 2 Nov)
+  const wk6 = d(WEEK6);
+  const weekOf = (k) => 6 + Math.floor((day(k) - wk6) / (7 * DAY));
+  h += '<tr><th class="task" rowspan="2">Task</th><th class="who" rowspan="2">Who</th><th class="when" rowspan="2">When</th>';
+  for (let k = 0; k < n;) {
+    let j = k; while (j + 1 < n && weekOf(j + 1) === weekOf(k)) j++;
+    const span = j - k + 1;
+    h += '<th class="wk" colspan="' + span + '">' + (span >= 5 ? "Week " + weekOf(k) : "Wk " + weekOf(k)) + "</th>";
+    k = j + 1;
+  }
+  h += "</tr><tr>";
+  for (let k = 0; k < n; k++) {
+    const x = day(k);
+    const label = (x.getUTCDate() === 1 || k === 0) ? x.getUTCDate() + "<small>" + MON[x.getUTCMonth()] + "</small>" : x.getUTCDate() + "<small>" + DOW[x.getUTCDay()] + "</small>";
+    h += '<th class="day ' + dayCls(k) + '">' + label + "</th>";
+  }
+  h += "</tr>";
+
+  for (const r of rows) {
+    if (r.phase) {
+      h += '<tr class="phase"><td class="task">' + r.phase + '</td><td class="who"></td><td class="when">' + (r.s ? range(r.s, r.e) : "") + "</td>";
+      for (let k = 0; k < n; k++) h += '<td class="' + (k === today ? "now" : "") + '"></td>';
+      h += "</tr>";
+      continue;
+    }
+    const when = r.ms ? fmt(r.ms) : range(r.s, r.e);
+    h += '<tr><td class="task">' + r.name + '</td><td class="who"' + (r.id ? ' data-id="' + r.id + '"' : "") + ">" + r.who + '</td><td class="when">' + when + "</td>";
+    for (let k = 0; k < n; k++) {
+      let cls = dayCls(k), style = "", txt = "";
+      if (r.ms && k === ix(r.ms)) { cls += " ms"; style = ' style="--c:' + r.c + '"'; txt = "◆"; }
+      else if (!r.ms && k >= ix(r.s) && k <= ix(r.e)) {
+        if (r.buffer) cls += " buffer"; else { cls += " fill"; style = ' style="--c:' + r.c + '"'; }
+      }
+      h += '<td class="' + cls.trim() + '"' + style + ' title="' + r.name + ": " + when + '">' + txt + "</td>";
+    }
+    h += "</tr>";
+  }
+  document.getElementById("gantt").innerHTML = h;
+})();
+
+</script>
+</body>
+</html>
