@@ -10,6 +10,11 @@ on:
 permissions:
   contents: write
 
+# Never run two syncs at the same time.
+concurrency:
+  group: sync-timeline
+  cancel-in-progress: false
+
 env:
   SHEET_ID: 1frFnH4ZUbogk6ilgnl3DNL5MNldKlZ_MNfFQCKDSWUQ
 
@@ -18,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # always start from the latest main, also on re-runs
 
       - name: Download the sheet as CSV
         run: curl -fsSL "https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv" -o docs/timeline.csv
@@ -36,4 +43,5 @@ jobs:
           fi
           git add docs/timeline.html
           git commit -m "Update timeline from Google Sheet"
-          git push
+          git pull --rebase origin main
+          git push origin HEAD:main
