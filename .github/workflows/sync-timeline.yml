@@ -1,0 +1,47 @@
+# Copies the Google Sheet timeline into the repo and rebuilds docs/timeline.html.
+# Runs every hour, and whenever you press "Run workflow" on the Actions tab.
+name: Sync timeline from Google Sheet
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Never run two syncs at the same time.
+concurrency:
+  group: sync-timeline
+  cancel-in-progress: false
+
+env:
+  SHEET_ID: 1frFnH4ZUbogk6ilgnl3DNL5MNldKlZ_MNfFQCKDSWUQ
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main   # always start from the latest main, also on re-runs
+
+      - name: Download the sheet as CSV
+        run: curl -fsSL "https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv" -o docs/timeline.csv
+
+      - name: Build the timeline page
+        run: python3 docs/build_timeline.py docs/timeline.csv docs/timeline.html
+
+      - name: Commit if the sheet changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/timeline.csv
+          if git diff --cached --quiet; then
+            echo "Sheet unchanged, nothing to commit."
+            exit 0
+          fi
+          git add docs/timeline.html
+          git commit -m "Update timeline from Google Sheet"
+          git pull --rebase origin main
+          git push origin HEAD:main
