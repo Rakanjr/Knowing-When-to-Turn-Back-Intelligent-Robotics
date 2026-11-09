@@ -7,6 +7,8 @@ A wheeled robot explores an office it has never seen, builds a map with particle
 >
 > **Using an AI assistant?** Give it [AGENTS.md](AGENTS.md). Cursor, Copilot, Codex and Claude Code read it automatically. For ChatGPT or Claude in the browser, attach it at the start of the chat and say which member you are.
 
+> **looking for the Project Timeline?** Just go read the docs/ReadMe.md file which explains how to open the project timeline and to see when are the deadlines , the timeline is constantly updated.
+ 
 ## Getting started
 1. Install **Webots R2025a** and **Python 3 (64-bit)**. Everyone uses the same versions.
 2. Clone the repo and switch to your branch: `git checkout dev/yourname`
