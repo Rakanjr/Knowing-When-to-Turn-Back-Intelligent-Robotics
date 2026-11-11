@@ -7,6 +7,12 @@ implementation. The first run passed all 15 tests on 2026-11-10. The battery
 algorithm was already present in the repository; this contribution establishes
 repeatable checks before refinement and tuning.
 
+Added a runnable controlled comparison in `robot/battery/compare_reserves.py`.
+See [validation record](validation-2026-11-11.md),
+[comparison output](reserve-comparison.md), and [method draft](method-draft.md).
+The full starter-world run completed with outcome DOCKED and 5.13 charge units
+remaining. This used fixed reserve and true position.
+
 ## How it works
 
 Charge uses abstract units with a normal starting capacity of 100. Each update
@@ -55,10 +61,11 @@ docking radius, depletion, terminal states, and missing-route behavior.
   from 100.0 at 0.1 s to 94.2 at 70.4 s, with changing robot positions.
   The run was paused at approximately 73 simulation seconds. Console output is
   in the local ignored file `results/startup-check-2026-11-10.log`.
-- Integration remains to be verified: the current planner uses straight-line
-  distance home and SLAM uses distance-based placeholder uncertainty. The
-  startup run and unit tests do not establish full return success or improved
-  exploration performance.
+- Integration with completed modules remains to be verified: the current
+  planner uses straight-line distance home and SLAM uses distance-based
+  placeholder uncertainty. The 11 November run established return success for
+  one starter-world run with fixed reserve and true position. Comparative
+  exploration performance remains pending.
 - Missing routes currently trigger RETURN. With an empty path, the draft
   controller wanders. Agree recovery behavior with planning/control owners.
 - Confirm the particle-based definition of `position_std` with the SLAM owner.
@@ -68,3 +75,4 @@ docking radius, depletion, terminal states, and missing-route behavior.
 | Date | What I did |
 |---|---|
 | 2026-11-10 | With AI assistance, restored and verified the startup scene, added and ran 15 battery unit tests (all passed), documented hand calculations and outstanding integration questions. Full-trip and method-comparison experiments remain pending. |
+| 2026-11-11 | With AI assistance, completed a full starter-world run (DOCKED at 1136.13 s, final charge 5.13), saved console evidence, analysed sampled return consumption, ran ten controlled reserve decisions, reran all 15 unit tests successfully, and prepared an English method draft. Real-module integration and final reserve tuning remain pending. |
