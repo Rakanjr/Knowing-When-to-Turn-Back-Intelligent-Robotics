@@ -77,3 +77,25 @@ docking radius, depletion, terminal states, and missing-route behavior.
 | 2026-11-10 | With AI assistance, restored and verified the startup scene, added and ran 15 battery unit tests (all passed), documented hand calculations and outstanding integration questions. Full-trip and method-comparison experiments remain pending. |
 | 2026-11-11 | With AI assistance, completed a full starter-world run (DOCKED at 1136.13 s, final charge 5.13), saved console evidence, analysed sampled return consumption, ran ten controlled reserve decisions, reran all 15 unit tests successfully, and prepared an English method draft. Real-module integration and final reserve tuning remain pending. |
 | 2026-11-11 | Merged latest origin/development (e822bfb) into dev/yuhao without conflicts. Reran all 15 battery tests successfully and reproduced all ten reserve-comparison decisions. Incoming changes cover timeline/setup documentation and a planner comment, so the full simulation was not repeated. Local saved world state was excluded from the commit. |
+
+## 12 November: particle-to-battery contract checks
+
+Added six synthetic-particle checks in `robot/battery/test_particle_battery.py`.
+They call Kangbo's uncertainty implementation at pinned commit `452af3a` and
+feed its output into Battery.update(). All 21 checks passed (15 existing + 6
+new); the ten-case controlled comparison also completed successfully.
+
+The position-spread definition is now available in code: sqrt(trace of the
+weighted XY covariance), in metres. Real operating ranges and full SLAM
+integration are still pending. Earlier notes about an unconfirmed definition
+refer to the state before this update.
+
+See [validation and reproduction](validation-2026-11-12.md) and
+[practice tuning plan and record template](tuning-plan.md). No runtime code,
+shared configuration or teammate files were modified. The pinned-source test
+requires Git history; fetch origin/dev/kangbo before running it. After team
+integration, migrate this check to the agreed production import.
+
+| Date | What I did |
+|---|---|
+| 2026-11-12 | With AI assistance, verified the particle uncertainty-to-battery contract with six new tests, reran all 21 tests and ten comparison cases, documented the weighted spread definition, and prepared the practice-seed tuning protocol. Full particle-filter integration and final tuning remain pending. |

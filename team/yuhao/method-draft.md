@@ -33,10 +33,17 @@ The fixed policy uses `R_fixed = 5 units`. The uncertainty-aware policy uses
 by SLAM in metres. Both policies reserve 5 units at a spread of 0.3 m.
 The adaptive policy reserves less charge below that spread and more above it.
 
-The intended input represents particle-position uncertainty. Its precise
-particle-based definition must be agreed with the mapping owner. The current
-local SLAM placeholder uses `0.02 * cumulative_distance` instead. The value is
-not a measured localisation-error bound or a return-success probability.
+Kangbo's implementation in commit `452af3a` defines position spread as
+`sigma_position = sqrt(trace(covariance_xy))`, using normalised particle weights
+and population covariance around the weighted mean position. Equivalently,
+it is `sqrt(var_x + var_y)` in metres. This measures particle spread, not a
+calibrated localisation-error bound or return-success probability. A collapsed
+but incorrect cloud can therefore report low uncertainty.
+
+Six synthetic-particle contract tests verify this implementation's output with
+the battery decision; see `validation-2026-11-12.md`. The teammate's full SLAM
+branch is not integrated locally. The local placeholder still supplies
+`0.02 * cumulative_distance`, and actual particle-filter ranges remain pending.
 
 ## State transitions
 
