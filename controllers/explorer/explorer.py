@@ -38,6 +38,7 @@ from robot.control.controller import Controller  # noqa: E402
 from robot.control.odometry import Odometry  # noqa: E402
 from robot.planning.planner import Planner  # noqa: E402
 from robot.slam.slam import Slam  # noqa: E402
+from robot.slam.visualization import MatplotlibMapViewer
 
 
 # --------------------------------------------------------------------------
@@ -134,6 +135,13 @@ def main() -> None:
 
     odometry = Odometry()
     slam = Slam()
+
+    # Initialise the SLAM map viewer
+    map_viewer = MatplotlibMapViewer(
+        title="Kangbo - SLAM Occupancy Grid",
+        pause_s=0.001
+    )
+
     planner = Planner()
     battery = Battery()
     control = Controller()
@@ -164,6 +172,11 @@ def main() -> None:
 
         # 3. SLAM
         estimate = slam.update(odom, scan)
+
+        # Update map visualization every 5 simulation steps
+        if step % 5 == 0:
+            map_viewer.update(estimate.map, estimate.pose)
+
         true_pose = read_true_pose(self_node) if self_node is not None else None
         pose = true_pose if cfg.USE_TRUE_POSE else estimate.pose
         if true_pose is not None:
@@ -215,6 +228,8 @@ def main() -> None:
 
     left_motor.setVelocity(0.0)
     right_motor.setVelocity(0.0)
+
+    map_viewer.close()
 
     result = RunResult(
         preset=cfg.PRESET,
