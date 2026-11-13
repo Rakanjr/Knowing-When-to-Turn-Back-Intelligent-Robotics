@@ -68,3 +68,29 @@ This idea comes from Yamauchi (1997), the paper our project builds on.
 
 ### Tests
 Tested on three maps: a room with a door and a small crack (only the door counts), a closed room (nothing left to explore), and an unexplored map (no crash). All passed. Details and pictures in [TESTS.md](TESTS.md).
+
+---
+
+## 13 Nov: path search (A* and Dijkstra)
+
+### What I did
+Built **path search** (`robot/planning/search.py`). It finds the cheapest path across the cost map, either home to the charger or to the nearest frontier. I wrote it to follow the standard A* steps (OPEN list, CLOSED list, f_cost = g_cost + h_cost), so each step matches the textbook version.
+
+### How it works
+- **g_cost** = how far the robot has actually travelled to reach a square. **h_cost** = a straight-line guess of how far is left. **f_cost** = g_cost + h_cost.
+- The search keeps a list of squares to look at (OPEN) and squares already done (CLOSED). Each time, it picks the square in OPEN with the lowest f_cost, checks its 8 neighbours, and remembers which square it came from. When it reaches the goal, it follows those back to get the path.
+- **A\* for the route home:** one known destination, so the guess steers the search towards the charger. That makes it fast.
+- **Dijkstra for frontiers:** many possible destinations. With the guess set to 0, the search spreads out evenly from the robot, and the first frontier it reaches is the nearest by real driving distance.
+
+### Decisions and why
+- **One function for both.** Dijkstra is just A* with the guess switched off. Dijkstra came first (1959), and A* (1968) added the guess. One function means one piece of code to test and trust.
+- **Nearest by driving distance, not as the crow flies.** A frontier behind a wall can be close in a straight line but far to drive. Frontiers the robot can't reach are skipped automatically.
+- **The guess never overestimates.** A straight line is never longer than the real route, so A* always finds the best path. The test checks that A* and Dijkstra give exactly the same answer.
+- **8 directions, but no cutting corners.** The robot can move diagonally, but not squeeze diagonally past the corner of a forbidden square.
+
+### Problems and how I solved them
+- **A robot pressed right against a wall can get stuck,** because every square around it is forbidden. Found while testing. The fix (letting the robot drive out of the forbidden strip it's standing in) goes in `planner.py`.
+- **Big maps are slower:** about 160 ms per search on a 30 x 20 m office. Planned fix in `planner.py`: plan the route home every time (the battery needs it), but search for frontiers less often.
+
+### Tests
+Tested the route home around an inside wall, A* vs Dijkstra giving the same answer, finding the door as the nearest frontier, and unreachable goals. All passed. Details and picture in [TESTS.md](TESTS.md).
