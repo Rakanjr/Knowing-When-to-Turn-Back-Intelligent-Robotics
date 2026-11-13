@@ -83,7 +83,7 @@ Built **path search** (`robot/planning/search.py`). It finds the cheapest path a
 - **Dijkstra for frontiers:** many possible destinations. With the guess set to 0, the search spreads out evenly from the robot, and the first frontier it reaches is the nearest by real driving distance.
 
 ### Decisions and why
-- **One function for both.** Dijkstra is just A* with the guess switched off. Dijkstra came first (1959), and A* (1968) added the guess. One function means one piece of code to test and trust.
+- **One function for both.** Dijkstra is just A* with the guess switched off. One function means one piece of code to test and trust.
 - **Nearest by driving distance, not as the crow flies.** A frontier behind a wall can be close in a straight line but far to drive. Frontiers the robot can't reach are skipped automatically.
 - **The guess never overestimates.** A straight line is never longer than the real route, so A* always finds the best path. The test checks that A* and Dijkstra give exactly the same answer.
 - **8 directions, but no cutting corners.** The robot can move diagonally, but not squeeze diagonally past the corner of a forbidden square.
