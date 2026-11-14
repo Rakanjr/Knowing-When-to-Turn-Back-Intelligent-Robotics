@@ -229,6 +229,7 @@ def main() -> None:
     left_motor.setVelocity(0.0)
     right_motor.setVelocity(0.0)
 
+    slam.close()
     map_viewer.close()
 
     result = RunResult(
