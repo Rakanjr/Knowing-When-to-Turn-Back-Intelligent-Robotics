@@ -99,3 +99,18 @@ integration, migrate this check to the agreed production import.
 | Date | What I did |
 |---|---|
 | 2026-11-12 | With AI assistance, verified the particle uncertainty-to-battery contract with six new tests, reran all 21 tests and ten comparison cases, documented the weighted spread definition, and prepared the practice-seed tuning protocol. Full particle-filter integration and final tuning remain pending. |
+
+## 14 November: localisation/search-to-battery checks
+
+Added five offline checks using pinned teammate localisation, uncertainty and
+A* implementations with synthetic inputs. All 26 battery and contract tests
+passed. Coverage includes motion-generated particle spread, scan scoring,
+obstacle detours, weighted search cost versus physical metres, and unavailable
+versus zero-length routes. See [validation record](validation-2026-11-14.md).
+No runtime modules or shared settings changed. The previous ParticleFilter
+undefined-name issue has become a missing cross-branch localisation.py dependency
+in Kangbo's latest branch. Complete SLAM/planner integration remains pending.
+
+| Date | What I did |
+|---|---|
+| 2026-11-14 | With AI assistance, added five localisation/search-to-battery checks and passed all 26 tests. Documented route-length semantics and current integration dependencies. Full Webots integration and practice-world tuning remain pending. |
