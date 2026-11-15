@@ -114,3 +114,17 @@ in Kangbo's latest branch. Complete SLAM/planner integration remains pending.
 | Date | What I did |
 |---|---|
 | 2026-11-14 | With AI assistance, added five localisation/search-to-battery checks and passed all 26 tests. Documented route-length semantics and current integration dependencies. Full Webots integration and practice-world tuning remain pending. |
+
+## 15 November: control and odometry battery checks
+
+Added seven checks using Jidnyesh's control and odometry snapshot with ideal
+synthetic encoder inputs. All 33 battery/contract tests passed. Verified forward
+and reverse travel drain, time-only drain during turns, slow-approach overhead,
+and the docking/stop boundary. Reproduced the unresolved missing-route hazard:
+RETURN plus an empty path still commands forward motion with a clear scan.
+A passing regression check records this behaviour; it does not resolve it.
+See [validation and integration suggestions](validation-2026-11-15.md).
+
+| Date | What I did |
+|---|---|
+| 2026-11-15 | With AI assistance, added seven control/odometry-to-battery checks and passed all 33 tests. Documented missing-route recovery and terminal-stop integration requirements. No runtime changes or new Webots experiment; full-loop validation and reserve tuning remain pending. |
