@@ -128,3 +128,35 @@ See [validation and integration suggestions](validation-2026-11-15.md).
 | Date | What I did |
 |---|---|
 | 2026-11-15 | Added seven control/odometry-to-battery checks and passed all 33 tests. Documented missing-route recovery and terminal-stop integration requirements. No runtime changes or new Webots experiment; full-loop validation and reserve tuning remain pending. |
+
+## 15 November: SLAM-to-reserve function
+
+Added a battery-side function that converts SLAM position uncertainty into a
+return reserve. Preserved the existing formula for valid inputs and added
+explicit handling of invalid uncertainty and configuration values. All 38 tests
+passed. Full Webots integration and reserve tuning remain pending.
+
+See [function contract and integration checklist](slam-reserve-integration.md).
+The function returns charge units, not confidence percentages. Invalid adaptive
+uncertainty requests RETURN using infinite reserve; the team must still agree
+route recovery. Rakan's latest planner now supplies waypoint length but falls
+back to a finite straight-line estimate when A* fails. This supersedes earlier
+notes that his main planner was still entirely a placeholder.
+
+## 15 November: scope confirmed and runtime check
+
+Rakan confirmed that confidence means localisation uncertainty: use position_std
+in metres to increase reserve as particle spread grows. No return-success
+probability model, normalised score or new probability argument is needed.
+The assumption is that greater localisation uncertainty motivates more spare
+battery; it is not a guarantee of safe return.
+
+All 38 offline tests passed. The current fixed-reserve/true-position Webots run
+completed DOCKED at 1136.13 s, travelling 167.02 m with 5.13 charge remaining.
+The controller exited successfully. Integrated real-SLAM adaptive validation
+remains pending. Rakan's planner uses a finite straight-line fallback if A*
+fails; document its potential to underestimate actual return travel.
+
+Next: integrate on 16-17 November, then tune base reserve and gain with Kangbo
+on practice seeds 100-104 on 18 November. Freeze settings before evaluation
+seeds 0-9. See method-draft.md and slam-reserve-integration.md for details.

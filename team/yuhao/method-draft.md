@@ -1,6 +1,6 @@
 # Battery model and return decision
 
-Draft for the group method section, 11 November 2026. Parameters below describe
+Draft for the group method section, updated 15 November 2026. Parameters below describe
 the current implementation. Reserve tuning is scheduled for 18 November.
 
 ## Charge model
@@ -33,6 +33,13 @@ The fixed policy uses `R_fixed = 5 units`. The uncertainty-aware policy uses
 by SLAM in metres. Both policies reserve 5 units at a spread of 0.3 m.
 The adaptive policy reserves less charge below that spread and more above it.
 
+The research assumption is that greater particle spread indicates greater
+localisation uncertainty and a potentially riskier trip home, motivating more
+spare charge. This is a heuristic to evaluate, not a calibrated risk model.
+Rakan confirmed on 15 November that confidence means localisation uncertainty:
+use position_std directly, with no success-probability model, normalised score
+or additional probability argument in the battery interface.
+
 Kangbo's implementation in commit `452af3a` defines position spread as
 `sigma_position = sqrt(trace(covariance_xy))`, using normalised particle weights
 and population covariance around the weighted mean position. Equivalently,
@@ -53,9 +60,13 @@ A returning robot enters DOCKED when its supplied pose is within 0.25 m of the
 charger. Charge depletion is checked before docking and produces DEAD. DOCKED
 and DEAD are terminal states with no further drain.
 
-An unavailable return route is represented by positive infinity and currently
-triggers RETURN. The draft controller wanders on an empty path, so navigation
-recovery for this case requires agreement with the planning and control owners.
+The shared interface documents infinity as an unavailable route, and the
+battery retains a defensive test for this input. Rakan clarified that his latest
+planner never sends infinity: if A* fails, it supplies a direct-to-charger path
+and its straight-line length. This is an estimate, not proof of a traversable
+route, and may underestimate travel around obstacles. The current interface
+does not label this fallback. Keep this limitation in the evaluation; do not
+describe the infinity test as the latest planner's normal behaviour.
 The battery uses the supplied pose for docking. With estimated poses, physical
 arrival should also be checked against ground truth during evaluation.
 
@@ -74,6 +85,21 @@ will be selected with Kangbo on practice seeds 100-104. The planned evaluation
 uses seeds 0-9 across four presets for the three agreed versions, measuring
 battery depletion, mapped coverage and localisation error. No performance
 improvement is claimed from the unit tests or a single starter-world run.
+
+## Current implementation and runtime check (15 November)
+
+Battery.reserve() now delegates to reserve_from_slam() in robot/battery/confidence.py.
+Valid inputs preserve the linear formula. In adaptive mode, non-finite or
+negative position spread yields infinite reserve to request RETURN; invalid
+configuration raises ValueError. This is defensive handling, not a second
+research policy. Flag invalid-data runs separately and report them; do not hide
+failures or treat their infinite reserves as measured energy requirements.
+
+All 38 battery and contract tests passed. A Webots R2025a check of the current
+local fixed-reserve/true-position configuration completed DOCKED at 1136.13 s,
+distance 167.02 m, final charge 5.13, with successful controller exit. This
+checks the new function's fixed-mode integration with starter modules, not
+the full teammate SLAM/planner integration or adaptive-policy performance.
 
 ## AI assistance
 

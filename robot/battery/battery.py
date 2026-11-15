@@ -13,6 +13,7 @@ estimate, and anything else the method needs.
 import math
 
 from robot import config as cfg
+from robot.battery.confidence import reserve_from_slam
 from robot.interfaces import BatteryModule, BatteryState, BatteryStatus, Pose, Uncertainty
 
 
@@ -23,9 +24,7 @@ class Battery(BatteryModule):
         self.state = BatteryState.EXPLORE
 
     def reserve(self, uncertainty: Uncertainty) -> float:
-        if cfg.RESERVE_MODE == "fixed":
-            return cfg.FIXED_RESERVE
-        return cfg.UNCERTAINTY_BASE_RESERVE + cfg.UNCERTAINTY_GAIN * uncertainty.position_std
+        return reserve_from_slam(uncertainty)
 
     def needed_to_get_home(self, route_home_m: float) -> float:
         if math.isinf(route_home_m):
