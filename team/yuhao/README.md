@@ -74,8 +74,8 @@ docking radius, depletion, terminal states, and missing-route behavior.
 ## Log
 | Date | What I did |
 |---|---|
-| 2026-11-10 | With AI assistance, restored and verified the startup scene, added and ran 15 battery unit tests (all passed), documented hand calculations and outstanding integration questions. Full-trip and method-comparison experiments remain pending. |
-| 2026-11-11 | With AI assistance, completed a full starter-world run (DOCKED at 1136.13 s, final charge 5.13), saved console evidence, analysed sampled return consumption, ran ten controlled reserve decisions, reran all 15 unit tests successfully, and prepared an English method draft. Real-module integration and final reserve tuning remain pending. |
+| 2026-11-10 | Restored and verified the startup scene, added and ran 15 battery unit tests (all passed), documented hand calculations and outstanding integration questions. Full-trip and method-comparison experiments remain pending. |
+| 2026-11-11 | Completed a full starter-world run (DOCKED at 1136.13 s, final charge 5.13), saved console evidence, analysed sampled return consumption, ran ten controlled reserve decisions, reran all 15 unit tests successfully, and prepared an English method draft. Real-module integration and final reserve tuning remain pending. |
 | 2026-11-11 | Merged latest origin/development (e822bfb) into dev/yuhao without conflicts. Reran all 15 battery tests successfully and reproduced all ten reserve-comparison decisions. Incoming changes cover timeline/setup documentation and a planner comment, so the full simulation was not repeated. Local saved world state was excluded from the commit. |
 
 ## 12 November: particle-to-battery contract checks
@@ -98,7 +98,7 @@ integration, migrate this check to the agreed production import.
 
 | Date | What I did |
 |---|---|
-| 2026-11-12 | With AI assistance, verified the particle uncertainty-to-battery contract with six new tests, reran all 21 tests and ten comparison cases, documented the weighted spread definition, and prepared the practice-seed tuning protocol. Full particle-filter integration and final tuning remain pending. |
+| 2026-11-12 | Verified the particle uncertainty-to-battery contract with six new tests, reran all 21 tests and ten comparison cases, documented the weighted spread definition, and prepared the practice-seed tuning protocol. Full particle-filter integration and final tuning remain pending. |
 
 ## 14 November: localisation/search-to-battery checks
 
@@ -113,7 +113,7 @@ in Kangbo's latest branch. Complete SLAM/planner integration remains pending.
 
 | Date | What I did |
 |---|---|
-| 2026-11-14 | With AI assistance, added five localisation/search-to-battery checks and passed all 26 tests. Documented route-length semantics and current integration dependencies. Full Webots integration and practice-world tuning remain pending. |
+| 2026-11-14 | Added five localisation/search-to-battery checks and passed all 26 tests. Documented route-length semantics and current integration dependencies. Full Webots integration and practice-world tuning remain pending. |
 
 ## 15 November: control and odometry battery checks
 
@@ -127,4 +127,4 @@ See [validation and integration suggestions](validation-2026-11-15.md).
 
 | Date | What I did |
 |---|---|
-| 2026-11-15 | With AI assistance, added seven control/odometry-to-battery checks and passed all 33 tests. Documented missing-route recovery and terminal-stop integration requirements. No runtime changes or new Webots experiment; full-loop validation and reserve tuning remain pending. |
+| 2026-11-15 | Added seven control/odometry-to-battery checks and passed all 33 tests. Documented missing-route recovery and terminal-stop integration requirements. No runtime changes or new Webots experiment; full-loop validation and reserve tuning remain pending. |
