@@ -94,3 +94,38 @@ Built **path search** (`robot/planning/search.py`). It finds the cheapest path a
 
 ### Tests
 Tested the route home around an inside wall, A* vs Dijkstra giving the same answer, finding the door as the nearest frontier, and unreachable goals. All passed. Details and picture in [TESTS.md](TESTS.md).
+
+---
+
+## 15 Nov: the planner, and the first run in Webots
+
+### What I did
+Built the real **planner** (`robot/planning/planner.py`), which replaces the placeholder. It joins the cost map, frontiers and path search into the `Planner` that the main loop calls, and keeps the class name and `update()` exactly as in `interfaces.py`. Tested it on hand-drawn maps (`test_planner.py`), then ran it in Webots for the first time.
+
+### How it works
+Every 0.32 s the planner:
+1. Builds the cost map from SLAM's map.
+2. Finds the route home with A*, every time, because the battery needs a fresh distance.
+3. Finds the nearest frontier with Dijkstra, and keeps its current target unless another one is clearly closer.
+4. Thins both paths down to a few waypoints and sends them out, with the route home's length in metres and whether exploration is finished.
+
+### Decisions and why
+- **Never send "infinity" for the route home.** If there is no route yet (at the start, nothing is mapped), the planner sends the straight-line distance to the charger. Infinity would make the battery turn back straight away. The placeholder planner already did this, so nothing changed for the team.
+- **"Finished" only when the robot can see the floor under it.** No frontiers counts as finished only if the robot's own square is mapped as free. On a blank map even that square is unknown, so the robot knows it has only just started.
+- **Stick with a frontier unless another is 1 m closer.** Stops the robot flipping between two frontiers at about the same distance and wasting battery.
+- **A small exit when stuck next to a wall.** If the robot is inside the forbidden strip, only the free squares right around it are opened (at a high cost), so it drives out the shortest way. Every other path stays safe. Same around the charger.
+- **Few waypoints, same length.** Only the corners of the path are kept, so the controller gets a clean path (in the test, 32 squares became 5 waypoints). The distance sent to the battery is still the full route.
+- **Searching for frontiers less often: not needed yet.** I measured it: about 10 ms per update in a room, and about 130 ms in the worst case (a 30 x 20 m office fully mapped, with the only frontier on the far side). Usually the nearest frontier is close and the search stops early. I'll add it only if Webots gets slow on big maps.
+
+### Problems and how I solved them
+- **The robot stuck against a wall** (found on 13 Nov): fixed with the small exit above.
+- **"No frontiers" at the start looked like "finished"** (found on 11 Nov): fixed with the "floor under me" rule above.
+
+### Tests
+- **Hand-drawn maps:** the normal route, an unexplored map, a robot pressed against a wall, a closed room, and two doors. All passed.
+- **Webots (Stage 1):** with the placeholder SLAM, the robot stayed in `explore`, the route home was always a real number matching the straight-line distance, and nothing crashed.
+
+Details and picture in [TESTS.md](TESTS.md).
+
+### Still to check
+How it behaves on a real map once Kangbo's mapping is merged (16 to 17 Nov), and its speed on a big office.

@@ -8,6 +8,7 @@ To re-run a test (from the repo root):
 .venv/bin/python -m robot.planning.test_costmap
 .venv/bin/python -m robot.planning.test_frontiers
 .venv/bin/python -m robot.planning.test_search
+.venv/bin/python -m robot.planning.test_planner
 ```
 
 ---
@@ -77,3 +78,52 @@ To re-run a test (from the repo root):
 **Notes for later:**
 - The paths are zig-zaggy because they move square by square. `planner.py` will thin them into a few clean waypoints, while still measuring the full length for the battery.
 - On a 30 x 20 m office, one search took about 160 ms. To keep the simulation fast, the frontier search will run less often than the route home.
+
+---
+
+## 4. The whole planner (15 Nov)
+
+**What we tested:** the full planner, the way Webots uses it: a map and the robot's position go in, and out come a path to a frontier, a path home, the distance home, and "finished or not". Five cases:
+1. The room with the inside wall, robot on the far side from the charger.
+2. A map where nothing has been explored yet.
+3. The robot pressed against a wall, inside the forbidden strip.
+4. A closed room with the robot inside.
+5. A room with two doors, the robot moving from one side to the other.
+
+**What should happen:**
+1. The route home goes round the inside wall and ends exactly on the charger; the frontier is the door.
+2. Not finished; no frontier; the distance home is the straight line, never infinity.
+3. The robot still gets a route home and a path to the door.
+4. Finished.
+5. The robot keeps its first door when the other is only a bit closer (0.4 m), and switches when the other is much closer.
+
+**What happened:** all five passed. The route home is 3.64 m in 5 waypoints, and one planner update took about 10 ms.
+
+![The planner's output](images/planner.png)
+
+*How to read it:* white = free, black = walls, grey = unexplored. The black dot is the robot and the red star is the charger. Blue = route home and green dashed = route to the frontier; **each dot is a waypoint** the controller gets. Compare with section 3: the 32-square zig-zag home is now 5 clean points.
+
+**What it means:** the planner gives the controller simple paths and the battery a real distance, and it copes with the awkward cases: nothing mapped yet, stuck next to a wall, and two frontiers at about the same distance.
+
+---
+
+## 5. First run in Webots (15 Nov)
+
+**What we tested:** the real planner inside the full Webots loop (`worlds/test_office.wbt`), with the placeholder SLAM (its map stays all unexplored) and the true position (`USE_TRUE_POSE = True`). About 45 seconds of simulated time.
+
+**What should happen:**
+- No crash.
+- The robot stays in `explore`, and doesn't go home at the start.
+- The distance home is never infinity, and matches the straight line to the charger (nothing is mapped, so there is no other route).
+
+**What happened:** all three. Part of the console:
+
+```
+[explorer] t=    0.1s  state=explore  battery= 100.0  reserve=  5.0  pose=(-0.00, +0.00, +0 deg)  home=0.0 m
+[explorer] t=   30.2s  state=explore  battery=  97.4  reserve=  5.0  pose=(+4.52, -0.00, -0 deg)  home=4.5 m
+[explorer] t=   45.3s  state=explore  battery=  96.2  reserve=  5.0  pose=(+4.75, +1.97, +92 deg)  home=5.1 m
+```
+
+*How to read it:* `home` is the distance my planner sends the battery. At (4.75, 1.97) the straight line to the charger is 5.14 m, and the planner sent 5.1 m. The robot just wanders (forward, turning left at obstacles), because with an empty map there is no frontier to drive to. That's expected.
+
+**What it means:** the planner works inside the real loop. The proper test, with the robot driving to frontiers, comes when Kangbo's mapping is merged (16 to 17 Nov).
