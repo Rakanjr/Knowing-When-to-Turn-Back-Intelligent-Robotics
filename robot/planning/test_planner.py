@@ -1,0 +1,90 @@
+"""Run from the repo root:  .venv/bin/python -m robot.planning.test_planner"""
+
+import math
+import time
+
+import matplotlib.pyplot as plt
+
+from robot import config as cfg
+from robot.interfaces import OccupancyMap, Pose
+from robot.planning.planner import Planner
+
+
+def room(right_door=True, left_door=False, inside_wall=False):
+    """A known 4 x 3 m room from (-1, -1.5) to (3, 1.5) around the charger,
+    everything outside unknown. Optional 1 m doors in the right and left walls,
+    and an inside wall at x = 1 with an opening above y = 0.6."""
+    m = OccupancyMap.blank(cfg.MAP_WIDTH_M, cfg.MAP_HEIGHT_M, cfg.MAP_RESOLUTION_M)
+    r0, c0 = m.world_to_cell(-1.0, -1.5)
+    r1, c1 = m.world_to_cell(3.0, 1.5)
+    m.grid[r0:r1 + 1, c0:c1 + 1] = 1.0          # walls (outer box)...
+    m.grid[r0 + 1:r1, c0 + 1:c1] = 0.0          # ...hollowed out = free inside
+    dr0, _ = m.world_to_cell(0, -0.5)
+    dr1, _ = m.world_to_cell(0, 0.5)
+    if right_door:
+        m.grid[dr0:dr1, c1] = 0.0
+    if left_door:
+        m.grid[dr0:dr1, c0] = 0.0
+    if inside_wall:
+        wr1, wc = m.world_to_cell(1.0, 0.6)
+        m.grid[r0:wr1, wc:wc + 2] = 1.0
+    return m
+
+
+# 1. Normal case: route home goes round the inside wall, frontier is the door.
+m = room(inside_wall=True)
+t = time.perf_counter()
+out = Planner().update(m, Pose(2.0, -1.0, 0.0))
+ms = (time.perf_counter() - t) * 1000
+fx, fy = out.path_to_frontier[-1]
+print(f"route home {out.route_home_m:.2f} m in {len(out.path_home)} waypoints, "
+      f"frontier at ({fx:.2f}, {fy:.2f}), update took {ms:.1f} ms")
+assert out.path_home[-1] == (0.0, 0.0), "the route home ends exactly on the charger"
+assert out.route_home_m > math.dist((2.0, -1.0), (0.0, 0.0)) + 1.0, "goes round the wall"
+assert out.path_to_frontier[-1][0] > 2.5, "the frontier is the door on the right"
+assert not out.exploration_done
+
+# 2. Nothing seen yet (the placeholder SLAM): not done, and no inf for the battery.
+blank = OccupancyMap.blank(cfg.MAP_WIDTH_M, cfg.MAP_HEIGHT_M, cfg.MAP_RESOLUTION_M)
+out = Planner().update(blank, Pose(1.0, 1.0, 0.0))
+assert not out.exploration_done, "an unexplored map is not a finished one"
+assert out.path_to_frontier == []
+assert out.path_home == [(0.0, 0.0)] and abs(out.route_home_m - math.sqrt(2)) < 1e-9
+
+# 3. Robot pressed against the left wall (inside the forbidden strip): it still gets out.
+out = Planner().update(m, Pose(-0.88, -1.0, 0.0))
+assert out.path_to_frontier, "should find the door"
+assert out.route_home_m < 2.0, "should find a short route home, not get stuck"
+
+# 4. A closed room with the robot inside: exploration is done.
+out = Planner().update(room(right_door=False), Pose(0.0, 0.0, 0.0))
+assert out.exploration_done and out.path_to_frontier == []
+
+# 5. Two doors: keep the current target unless the other is FRONTIER_SWITCH_M closer.
+two = room(left_door=True)
+p = Planner()
+first = p.update(two, Pose(-0.3, 0.0, 0.0)).path_to_frontier[-1]   # left door is nearest
+kept = p.update(two, Pose(1.2, 0.0, 0.0)).path_to_frontier[-1]     # right is only ~0.4 m closer
+switched = p.update(two, Pose(2.3, 0.0, 0.0)).path_to_frontier[-1] # right is much closer
+assert first[0] < 0 and kept[0] < 0, "keeps the left door"
+assert switched[0] > 2.5, "switches to the right door"
+
+print("all planner checks passed")
+
+# Plot case 1: the planner's waypoints (dots) on the map.
+out = Planner().update(m, Pose(2.0, -1.0, 0.0))
+plt.imshow(m.grid, origin="lower", cmap="gray_r", vmin=0, vmax=1,
+           extent=[m.origin_x, m.origin_x + m.grid.shape[1] * m.resolution,
+                   m.origin_y, m.origin_y + m.grid.shape[0] * m.resolution])
+for path, style, label in [(out.path_home, "bo-", "route home"),
+                           (out.path_to_frontier, "go--", "to frontier")]:
+    px, py = zip(*([(2.0, -1.0)] + path))
+    plt.plot(px, py, style, linewidth=2, label=label)
+plt.plot(2.0, -1.0, "ko", markersize=8, label="robot")
+plt.plot(0, 0, "r*", markersize=12, label="charger")
+plt.xlim(-1.5, 3.5)
+plt.ylim(-2.0, 2.0)
+plt.legend(loc="lower left", fontsize=8)
+plt.title(f"Planner output (route home {out.route_home_m:.2f} m)")
+plt.savefig("team/rakan/images/planner.png", dpi=120, bbox_inches="tight")
+plt.show()
