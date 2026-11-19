@@ -1,47 +1,206 @@
-"""
-Particle filter SLAM.
+"""Integrated SLAM module: Bhavan's particle-filter localisation and
+Kangbo's weighted occupancy-grid mapping and pose-uncertainty summary.
 
-Owners: Bhavan (localisation: moving and scoring the particles),
-        Kangbo (mapping: building the map, measuring uncertainty).
-DUMMY VERSION: a placeholder so the loop runs from day one.
-    - Pose: dead reckoning from odometry (no particles yet).
-    - Map: stays all unknown.
-    - Uncertainty: grows with distance driven, as a stand-in.
-DECIDE (Bhavan, Kangbo): how localisation and mapping connect inside this
-folder, e.g. localisation.py and mapping.py, with this class combining them.
+Owners: Bhavan Thota (localisation: moving and scoring the particles),
+        Kangbo Han (mapping: building the map, measuring uncertainty).
+
+This is the single runtime SLAM entry point used by controllers/explorer.py:
+    Slam.update(odom, scan) -> SlamOutput(pose, map, uncertainty)
+
+Localisation order in each timestep:
+    1. Bhavan's ParticleFilter predicts particles from odometry.
+    2. It scores particles against the map built up to the previous timestep.
+    3. It resamples if the effective particle count is low.
+    4. Kangbo's uncertainty module summarises the resulting particle cloud.
+    5. Kangbo's mapper integrates the current LiDAR scan from that same
+       weighted particle cloud and updates the occupancy map.
+
+The shared contract in robot/interfaces.py is unchanged.
 """
 
+from __future__ import annotations
+
+import csv
 import math
+from pathlib import Path
+from typing import Optional
 
 from robot import config as cfg
 from robot.interfaces import (
-    LidarScan, OccupancyMap, OdometryDelta, Pose, SlamModule, SlamOutput,
-    Uncertainty, wrap_angle,
+    LidarScan,
+    OdometryDelta,
+    Pose,
+    SlamModule,
+    SlamOutput,
+    Uncertainty,
 )
+from robot.slam.localisation import ParticleFilter
+from robot.slam.mapping import OccupancyGridMapper
+from robot.slam.uncertainty import summarise_particles
+
+# robot/slam/slam.py -> project root
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class Slam(SlamModule):
-    def __init__(self):
-        # The robot starts on the charger facing +x.
+    """Connect Bhavan's localisation output to Kangbo's occupancy mapper."""
+
+    def __init__(self) -> None:
+        # The robot starts on the charger facing +x (project world-frame rule).
         self.pose = Pose(cfg.CHARGER_X, cfg.CHARGER_Y, 0.0)
-        self.map = OccupancyMap.blank(cfg.MAP_WIDTH_M, cfg.MAP_HEIGHT_M,
-                                      cfg.MAP_RESOLUTION_M,
-                                      cfg.CHARGER_X, cfg.CHARGER_Y)
+
+        # Kangbo's mapper owns the map object. The same object is supplied to
+        # the particle filter for scan matching and updated by the mapper.
+        self.mapper = OccupancyGridMapper()
+        self.map = self.mapper.get_map()
+
+        # Bhavan's actual constructor API (from localisation.py).
+        self.localiser = ParticleFilter(
+            num_particles=cfg.NUM_PARTICLES,
+            init_pose=self.pose,
+        )
+
         self.distance = 0.0
+        self.last_covariance = None
+
+        # Keep Bhavan's estimates for optional debugging/comparison. The final
+        # SlamOutput pose/uncertainty are summarised by Kangbo's module below.
+        self.last_localiser_pose: Optional[Pose] = None
+        self.last_localiser_uncertainty: Optional[Uncertainty] = None
+
+        # Bhavan's trajectory logger. The world basicTimeStep is 32 ms.
+        self.step = 0
+        self.sim_time_s = 0.0
+        self.dt = 0.032
+        self.next_log_s = 0.0
+        self.log_every_s = float(getattr(cfg, "LOG_EVERY_S", 5.0))
+
+        # Trajectory file logger: results/slam_trajectory.csv
+        self.log_path = ROOT / "results" / "slam_trajectory.csv"
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        self.log_file = None
+        self.writer = None
+        self.fieldnames = [
+            "sim_time_s",
+            "est_x",
+            "est_y",
+            "est_theta_rad",
+            "est_theta_deg",
+            "pos_std_m",
+            "heading_std_rad",
+            "n_eff",
+        ]
+        try:
+            self.log_file = self.log_path.open("w", newline="", encoding="utf-8")
+            self.writer = csv.DictWriter(self.log_file, fieldnames=self.fieldnames)
+            self.writer.writeheader()
+            self.log_file.flush()
+        except OSError as exc:
+            # Logging is auxiliary: a read-only/missing results directory must
+            # not prevent the robot's SLAM loop from running.
+            self.log_file = None
+            self.writer = None
+            print(f"[SLAM][WARNING] Could not open trajectory log: {exc}")
+
+        print(
+            f"[SLAM] ParticleFilter active with {cfg.NUM_PARTICLES} particles "
+            f"at ({self.pose.x:.2f}, {self.pose.y:.2f}); "
+            f"trajectory log: {self.log_path}"
+        )
+
+    def update_with_particles(
+        self,
+        particles,
+        weights,
+        scan: LidarScan,
+    ) -> SlamOutput:
+        """Update pose, pose uncertainty and map from one particle cloud.
+
+        Particle contract from Bhavan's ParticleFilter:
+            particles: array with shape (N, 3), columns [x, y, theta]
+            weights:   array with shape (N,), non-negative probabilities
+
+        This method is also kept as a direct test hook for Kangbo's weighted
+        particle mapper. The particle filter's own update() calls it through
+        Slam.update() during the normal Webots run.
+        """
+        self.pose, uncertainty, self.last_covariance = summarise_particles(
+            particles, weights
+        )
+        self.map = self.mapper.update_with_particles(scan, particles, weights)
+        return SlamOutput(
+            pose=self.pose,
+            map=self.map,
+            uncertainty=uncertainty,
+        )
+
+    def _log_status(self, output: SlamOutput) -> None:
+        """Print periodic status and append the trajectory CSV row."""
+        uncertainty = output.uncertainty
+
+        if self.sim_time_s >= self.next_log_s:
+            heading_deg = math.degrees(output.pose.theta)
+            print(
+                f"[SLAM] t={self.sim_time_s:6.1f}s  "
+                f"pose=({output.pose.x:+.2f}, {output.pose.y:+.2f}, "
+                f"{heading_deg:+.0f} deg)  "
+                f"pos_std={uncertainty.position_std:.3f}m  "
+                f"N_eff={uncertainty.effective_particles:.1f}"
+            )
+            self.next_log_s = self.sim_time_s + self.log_every_s
+
+        if self.writer is not None and self.step % 10 == 0:
+            try:
+                self.writer.writerow(
+                    {
+                        "sim_time_s": round(self.sim_time_s, 2),
+                        "est_x": round(output.pose.x, 3),
+                        "est_y": round(output.pose.y, 3),
+                        "est_theta_rad": round(output.pose.theta, 3),
+                        "est_theta_deg": round(
+                            math.degrees(output.pose.theta), 1
+                        ),
+                        "pos_std_m": round(uncertainty.position_std, 4),
+                        "heading_std_rad": round(uncertainty.heading_std, 4),
+                        "n_eff": round(uncertainty.effective_particles, 1),
+                    }
+                )
+                self.log_file.flush()
+            except (OSError, ValueError) as exc:
+                print(f"[SLAM][WARNING] Could not write trajectory row: {exc}")
+                self.writer = None
 
     def update(self, odom: OdometryDelta, scan: LidarScan) -> SlamOutput:
-        # Dead reckoning: move along the average heading for this step.
-        mid_theta = self.pose.theta + odom.rotation / 2.0
-        self.pose = Pose(
-            self.pose.x + odom.forward * math.cos(mid_theta),
-            self.pose.y + odom.forward * math.sin(mid_theta),
-            wrap_angle(self.pose.theta + odom.rotation),
-        )
-        self.distance += abs(odom.forward)
+        """Run one PF localisation step followed by one occupancy-map update.
 
-        uncertainty = Uncertainty(
-            position_std=0.02 * self.distance,  # placeholder: 2 cm per metre
-            heading_std=0.01 * self.distance,
-            effective_particles=float(cfg.NUM_PARTICLES),
+        This signature exactly matches SlamModule.update(odom, scan), so
+        controllers/explorer.py does not need to change.
+        """
+        self.step += 1
+        self.sim_time_s += self.dt
+        self.distance += abs(float(odom.forward))
+
+        # Bhavan's real API takes the previous occupancy map as the third
+        # argument and returns (Pose, Uncertainty), NOT (particles, weights).
+        # The current particle cloud and weights are exposed as attributes on
+        # the ParticleFilter instance and are consumed immediately below.
+        self.last_localiser_pose, self.last_localiser_uncertainty = (
+            self.localiser.update(odom, scan, self.map)
         )
-        return SlamOutput(pose=self.pose, map=self.map, uncertainty=uncertainty)
+
+        # Crucial integration: pose statistics and map evidence are both
+        # computed from the same post-update/post-resampling particle cloud.
+        output = self.update_with_particles(
+            self.localiser.particles,
+            self.localiser.weights,
+            scan,
+        )
+
+        self._log_status(output)
+        return output
+
+    def close(self) -> None:
+        """Flush and close the optional trajectory log file."""
+        if self.log_file is not None and not self.log_file.closed:
+            self.log_file.flush()
+            self.log_file.close()
