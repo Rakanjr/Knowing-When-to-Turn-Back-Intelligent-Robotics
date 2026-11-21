@@ -21,6 +21,7 @@ import csv
 import math
 import sys
 from pathlib import Path as FilePath
+from datetime import datetime
 
 ROOT = FilePath(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -136,6 +137,55 @@ def main() -> None:
     odometry = Odometry()
     slam = Slam()
 
+    # --------------------------------------------------
+    # Ground-truth and uncertainty experiment logger
+    # --------------------------------------------------
+
+    if self_node is None:
+        raise RuntimeError(
+            "Ground-truth experiment requires Supervisor TRUE "
+            "in the Webots robot model."
+        )
+
+    run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    quality_log_path = (
+        ROOT / "results" /
+        f"slam_quality_{cfg.PRESET}_seed{cfg.SEED}_{run_id}.csv"
+    )
+
+    quality_log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    quality_log_file = quality_log_path.open(
+        "w", newline="", encoding="utf-8"
+    )
+
+    quality_fields = [
+        "sim_time_s",
+        "distance_m",
+        "est_x",
+        "est_y",
+        "true_x",
+        "true_y",
+        "error_m",
+        "est_theta",
+        "true_theta",
+        "heading_error_rad",
+        "pos_std_m",
+        "heading_std_rad",
+        "n_eff",
+    ]
+
+    quality_writer = csv.DictWriter(
+        quality_log_file,
+        fieldnames=quality_fields
+    )
+
+    quality_writer.writeheader()
+    quality_log_file.flush()
+
+    print(f"[experiment] Quality log: {quality_log_path}")
+
     # Initialise the SLAM map viewer
     map_viewer = MatplotlibMapViewer(
         title="Kangbo - SLAM Occupancy Grid",
@@ -177,11 +227,26 @@ def main() -> None:
         if step % 5 == 0:
             map_viewer.update(estimate.map, estimate.pose)
 
+        
         true_pose = read_true_pose(self_node) if self_node is not None else None
+
+        # Keep the original pose selection for navigation.
         pose = true_pose if cfg.USE_TRUE_POSE else estimate.pose
-        if true_pose is not None:
-            error_sum += estimate.pose.distance_to(true_pose.x, true_pose.y)
-            error_count += 1
+
+        # Calculate the actual position and heading errors.
+        position_error = estimate.pose.distance_to(
+            true_pose.x,
+            true_pose.y
+        )
+
+        heading_error = abs(
+            (estimate.pose.theta - true_pose.theta + math.pi)
+            % (2.0 * math.pi) - math.pi
+        )
+
+        error_sum += position_error
+        error_count += 1
+
 
         # 4. Planner
         if plan is None or step % cfg.PLAN_EVERY_STEPS == 0:
@@ -190,6 +255,54 @@ def main() -> None:
         # 5. Battery
         moved = abs(odom.forward)
         distance_m += moved
+
+        # 5. Battery
+        moved = abs(odom.forward)
+        distance_m += moved
+
+        # Record ground-truth error and uncertainty at the same timestep.
+        quality_writer.writerow({
+            "sim_time_s": round(t, 3),
+            "distance_m": round(distance_m, 4),
+
+            "est_x": round(estimate.pose.x, 5),
+            "est_y": round(estimate.pose.y, 5),
+
+            "true_x": round(true_pose.x, 5),
+            "true_y": round(true_pose.y, 5),
+
+            "error_m": round(position_error, 5),
+
+            "est_theta": round(estimate.pose.theta, 5),
+            "true_theta": round(true_pose.theta, 5),
+
+            "heading_error_rad": round(heading_error, 5),
+
+            "pos_std_m": round(
+                estimate.uncertainty.position_std, 6
+            ),
+
+            "heading_std_rad": round(
+                estimate.uncertainty.heading_std, 6
+            ),
+
+            "n_eff": round(
+                estimate.uncertainty.effective_particles, 2
+            ),
+        })
+
+        # Flush each row so data is preserved if Webots stops unexpectedly.
+        quality_log_file.flush()
+
+        status = battery.update(
+            moved,
+            dt,
+            plan.route_home_m,
+            estimate.uncertainty,
+            pose
+        )
+
+        
         status = battery.update(moved, dt, plan.route_home_m, estimate.uncertainty, pose)
 
         # 6. Choose a path and drive it
@@ -226,11 +339,46 @@ def main() -> None:
         if t >= cfg.MAX_SIM_TIME_S:
             break
 
+    
     left_motor.setVelocity(0.0)
     right_motor.setVelocity(0.0)
 
+    # Close the ground-truth experiment CSV.
+    quality_log_file.flush()
+    quality_log_file.close()
+
+    # Close the original SLAM trajectory logger.
     slam.close()
+
+    # Save the final occupancy grid as an NPZ file.
+    map_npz_path = (
+        ROOT / "results" /
+        f"occupancy_map_{cfg.PRESET}_seed{cfg.SEED}_{run_id}.npz"
+    )
+
+    slam.mapper.save(str(map_npz_path))
+
+    # Update the viewer once more to show the final map.
+    map_viewer.update(slam.map, slam.pose)
+
+    # Save the final map image for the report.
+    map_png_path = (
+        ROOT / "results" /
+        f"occupancy_map_{cfg.PRESET}_seed{cfg.SEED}_{run_id}.png"
+    )
+
+    map_viewer.fig.savefig(
+    map_png_path,
+    dpi=250,
+    bbox_inches="tight"
+)
+
+    print(f"[experiment] Quality CSV saved: {quality_log_path}")
+    print(f"[experiment] Map data saved: {map_npz_path}")
+    print(f"[experiment] Map image saved: {map_png_path}")
+
     map_viewer.close()
+
 
     result = RunResult(
         preset=cfg.PRESET,

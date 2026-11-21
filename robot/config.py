@@ -23,7 +23,7 @@ RESERVE_MODE = "fixed"
 # Stays True while SLAM is being built (the proposal's fallback), so the
 # planner, battery and control can be tested without waiting for SLAM.
 # Needs `supervisor TRUE` on the robot in the world file.
-USE_TRUE_POSE = True
+USE_TRUE_POSE = False
 
 MAX_SIM_TIME_S = 1800.0  # DECIDE: give up and record a timeout after this
 QUIT_WHEN_DONE = False   # True for batch runs: close Webots at the end

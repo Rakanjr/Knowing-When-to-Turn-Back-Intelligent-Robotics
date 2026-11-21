@@ -179,11 +179,14 @@ class OccupancyGridMapper:
     def _add_evidence(self, rows: Sequence[int], cols: Sequence[int], delta: float) -> None:
         if len(rows) == 0:
             return
-        self.log_odds[rows, cols] = np.clip(
+        updated = np.clip(
             self.log_odds[rows, cols] + delta,
             self.log_min,
             self.log_max,
         )
+        self.log_odds[rows, cols] = updated
+        # 仅增量更新本帧发生变化的栅格概率，避免全图 112 万像素重复计算 np.exp
+        self.map.grid[rows, cols] = 1.0 / (1.0 + np.exp(-updated))
 
     def _integrate_scan(
         self, scan: LidarScan, pose: Pose, evidence_weight: float
@@ -210,6 +213,11 @@ class OccupancyGridMapper:
         if not math.isfinite(float(scan.max_range)) or scan.max_range <= 0:
             raise ValueError("scan.max_range must be a positive finite value")
 
+        # 射线降采样（默认每隔 2 条取 1 条，不影响建图连续性）
+        beam_step = max(1, int(getattr(cfg, "MAP_BEAM_STEP", 2)))
+        ranges = ranges[::beam_step]
+        angles = angles[::beam_step]
+
         # Transform the lidar's local XY mounting offset into the world frame.
         lidar_x = (
             pose.x
@@ -225,58 +233,120 @@ class OccupancyGridMapper:
         if start is None:
             # A sensor origin outside the configured map cannot be integrated.
             return
-        start_row, start_col = start
 
-        for measured_range, relative_angle in zip(ranges, angles):
-            if math.isnan(float(measured_range)) or not math.isfinite(float(relative_angle)):
-                continue
-            if measured_range <= 0.0:
-                continue
-            if measured_range < scan.min_range:
-                continue
+        # 1. 向量化过滤无效射线
+        valid = (
+            np.isfinite(angles)
+            & (~np.isnan(ranges))
+            & (ranges > 0.0)
+            & (ranges >= scan.min_range)
+        )
+        if not np.any(valid):
+            return
+        ranges = ranges[valid]
+        angles = angles[valid]
 
-            hit = (
-                math.isfinite(float(measured_range))
-                and measured_range < scan.max_range - 1e-3
+        max_r = float(scan.max_range)
+        is_hit = np.isfinite(ranges) & (ranges < max_r - 1e-3)
+        distances = np.minimum(ranges, max_r)
+        world_angles = pose.theta + self.sensor_yaw + angles
+
+        cos_w = np.cos(world_angles)
+        sin_w = np.sin(world_angles)
+
+        # 2. 向量化沿射线采样自由空间（替代逐条射线 Python Bresenham 循环）
+        step_size = self._resolution * 0.75
+        max_dist = float(np.max(distances))
+        sample_dists = np.arange(0.0, max_dist, step_size, dtype=np.float64)[None, :]
+
+        # 障碍物命中点前保留 1 个栅格缓冲，防止自由空间覆盖终点障碍物
+        free_limits = np.where(
+            is_hit, np.maximum(0.0, distances - self._resolution), distances
+        )[:, None]
+        free_mask = sample_dists < free_limits
+
+        pts_x = lidar_x + cos_w[:, None] * sample_dists
+        pts_y = lidar_y + sin_w[:, None] * sample_dists
+
+        f_cols = np.floor((pts_x[free_mask] - self._x_min) / self._resolution).astype(np.intp)
+        f_rows = np.floor((pts_y[free_mask] - self._y_min) / self._resolution).astype(np.intp)
+
+        in_bounds_f = (
+            (f_rows >= 0) & (f_rows < self._rows)
+            & (f_cols >= 0) & (f_cols < self._cols)
+        )
+        f_rows = f_rows[in_bounds_f]
+        f_cols = f_cols[in_bounds_f]
+
+        if f_rows.size > 0:
+            flat_f = f_rows * self._cols + f_cols
+            unique_f = np.unique(flat_f)
+            u_rows = unique_f // self._cols
+            u_cols = unique_f % self._cols
+            self._add_evidence(u_rows, u_cols, self.l_free * evidence_weight)
+
+        # 3. 向量化更新障碍物命中端点
+        if np.any(is_hit):
+            hit_x = lidar_x + distances[is_hit] * cos_w[is_hit]
+            hit_y = lidar_y + distances[is_hit] * sin_w[is_hit]
+            h_cols = np.floor((hit_x - self._x_min) / self._resolution).astype(np.intp)
+            h_rows = np.floor((hit_y - self._y_min) / self._resolution).astype(np.intp)
+
+            in_bounds_h = (
+                (h_rows >= 0) & (h_rows < self._rows)
+                & (h_cols >= 0) & (h_cols < self._cols)
             )
-            distance = min(float(measured_range), float(scan.max_range))
-            world_angle = pose.theta + self.sensor_yaw + float(relative_angle)
-            end_x = lidar_x + distance * math.cos(world_angle)
-            end_y = lidar_y + distance * math.sin(world_angle)
+            h_rows = h_rows[in_bounds_h]
+            h_cols = h_cols[in_bounds_h]
 
-            clipped = self._clip_ray_endpoint(lidar_x, lidar_y, end_x, end_y)
-            if clipped is None:
-                continue
-            clipped_x, clipped_y = clipped
-            end_cell = self.world_to_cell(clipped_x, clipped_y)
-            if end_cell is None:
-                continue
-            end_row, end_col = end_cell
-
-            cells = list(self._bresenham(
-                start_col, start_row, end_col, end_row
-            ))
-            endpoint_inside = self.world_to_cell(end_x, end_y) is not None
-            mark_obstacle = hit and endpoint_inside
-
-            # A measured hit endpoint is occupied; cells before it are free.
-            # A no-return/max-range ray clears every cell up to its endpoint.
-            free_cells = cells[:-1] if mark_obstacle else cells
-            if free_cells:
-                free_rows = np.fromiter((cell[0] for cell in free_cells), dtype=np.intp)
-                free_cols = np.fromiter((cell[1] for cell in free_cells), dtype=np.intp)
-                self._add_evidence(
-                    free_rows, free_cols, self.l_free * evidence_weight
-                )
-
-            if mark_obstacle:
-                self._add_evidence(
-                    [end_row], [end_col], self.l_occupied * evidence_weight
-                )
+            if h_rows.size > 0:
+                flat_h = h_rows * self._cols + h_cols
+                unique_h = np.unique(flat_h)
+                uh_rows = unique_h // self._cols
+                uh_cols = unique_h % self._cols
+                self._add_evidence(uh_rows, uh_cols, self.l_occupied * evidence_weight)
 
     def update(self, scan: LidarScan, pose: Pose) -> OccupancyMap:
         """Update the map using one deterministic pose (weight 1.0)."""
         self._integrate_scan(scan, pose, evidence_weight=1.0)
+        self._refresh_probability_grid()
+        return self.map
+
+    def update_with_particles(
+        self,
+        scan: LidarScan,
+        particles: np.ndarray,
+        weights: np.ndarray,
+    ) -> OccupancyMap:
+        """Update the map using top-K weighted particles, preserving external signature."""
+        p = np.asarray(particles, dtype=float)
+        w = np.asarray(weights, dtype=float)
+        if p.ndim != 2 or p.shape[1] != 3 or p.shape[0] == 0:
+            raise ValueError("particles must have shape (N, 3), with N > 0")
+        if w.shape != (p.shape[0],):
+            raise ValueError(f"weights must have shape ({p.shape[0]},)")
+        if not np.all(np.isfinite(p)):
+            raise ValueError("particles must contain only finite values")
+        if not np.all(np.isfinite(w)) or np.any(w < 0.0):
+            raise ValueError("weights must be finite and non-negative")
+        total = float(np.sum(w))
+        if total <= 0.0:
+            raise ValueError("weights must have a positive sum")
+        w = w / total
+
+        # 仅选取权重最高的 top-K 粒子建图（可在 config.py 通过 MAP_TOP_PARTICLES 调整）
+        max_k = max(1, int(getattr(cfg, "MAP_TOP_PARTICLES", 10)))
+        if p.shape[0] > max_k:
+            top_idx = np.argpartition(w, -max_k)[-max_k:]
+            p = p[top_idx]
+            w = w[top_idx]
+            w = w / np.sum(w)
+
+        for particle, weight in zip(p, w):
+            if weight > 0.0:
+                pose = Pose(float(particle[0]), float(particle[1]), float(particle[2]))
+                self._integrate_scan(scan, pose, float(weight))
+
         self._refresh_probability_grid()
         return self.map
 

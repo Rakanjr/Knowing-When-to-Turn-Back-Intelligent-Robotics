@@ -162,10 +162,48 @@ class Slam(SlamModule):
                         "n_eff": round(uncertainty.effective_particles, 1),
                     }
                 )
-                self.log_file.flush()
+                # 降低强制刷盘频率，避免 I/O 阻塞 Webots 主循环
+                if self.step % 200 == 0:
+                    self.log_file.flush()
             except (OSError, ValueError) as exc:
                 print(f"[SLAM][WARNING] Could not write trajectory row: {exc}")
                 self.writer = None
+
+    def update(self, odom: OdometryDelta, scan: LidarScan) -> SlamOutput:
+        """Run one PF localisation step followed by throttled occupancy-map update.
+
+        This signature exactly matches SlamModule.update(odom, scan), so
+        controllers/explorer.py does not need to change.
+        """
+        self.step += 1
+        self.sim_time_s += self.dt
+        self.distance += abs(float(odom.forward))
+
+        # 1. 每一步都执行粒子滤波定位，保证高频位姿跟踪精度
+        self.last_localiser_pose, self.last_localiser_uncertainty = (
+            self.localiser.update(odom, scan, self.map)
+        )
+
+        # 2. 建图降频：第 1 步必建图，之后每 3 步（约 0.1s）建图一次；其余步仅更新位姿与不确定度
+        map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
+        if self.step == 1 or self.step % map_interval == 0:
+            output = self.update_with_particles(
+                self.localiser.particles,
+                self.localiser.weights,
+                scan,
+            )
+        else:
+            self.pose, uncertainty, self.last_covariance = summarise_particles(
+                self.localiser.particles, self.localiser.weights
+            )
+            output = SlamOutput(
+                pose=self.pose,
+                map=self.map,
+                uncertainty=uncertainty,
+            )
+
+        self._log_status(output)
+        return output
 
     def update(self, odom: OdometryDelta, scan: LidarScan) -> SlamOutput:
         """Run one PF localisation step followed by one occupancy-map update.
