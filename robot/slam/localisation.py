@@ -49,6 +49,7 @@ class ParticleFilter:
         # State matrix: shape (N, 3) where columns are [x, y, theta]
         self.particles = np.zeros((self.num_particles, 3), dtype=np.float64)
         self.weights = np.full(self.num_particles, 1.0 / self.num_particles, dtype=np.float64)
+        self._has_obstacles = False
 
         if init_pose is None:
             init_pose = Pose(cfg.CHARGER_X, cfg.CHARGER_Y, 0.0)
@@ -63,6 +64,7 @@ class ParticleFilter:
         thetas = pose.theta + np.random.normal(0.0, theta_noise, self.num_particles)
         self.particles[:, 2] = np.arctan2(np.sin(thetas), np.cos(thetas))
         self.weights.fill(1.0 / self.num_particles)
+        self._has_obstacles = False
 
     def predict(self, odom: OdometryDelta) -> None:
         """Sample odometry motion model to propagate particles.
@@ -115,10 +117,13 @@ class ParticleFilter:
 
         occupied_threshold = getattr(cfg, "OCC_OCCUPIED_MIN", 0.65)
 
-        # Check if the map has at least some mapped occupied cells
-        if occ_map.grid is None or np.sum(occ_map.grid >= occupied_threshold) < 5:
-            # Map is blank/empty: cannot score particles against unknown space
+        # Check if the map has at least some mapped occupied cells (cached once true)
+        if occ_map.grid is None:
             return
+        if not self._has_obstacles:
+            if np.sum(occ_map.grid >= occupied_threshold) < 5:
+                return
+            self._has_obstacles = True
 
         grid = occ_map.grid
         rows, cols = grid.shape
