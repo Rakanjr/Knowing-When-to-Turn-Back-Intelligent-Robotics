@@ -54,3 +54,4 @@
 | 2026-11-13 | Created `robot/slam/plot_trajectory.py` for trajectory and particle uncertainty visualization. |
 | 2026-11-13 | Fully updated `team/bhavan/README.md` with complete documentation, mathematical formulations, and testing workflow. |
 | 2026-11-18 | Merged `dev/jidnyesh` (control) and `dev/kangbo` (mapping) into `dev/bhavan`. Resolved merge conflicts in `robot/slam/slam.py` to seamlessly unify ParticleFilter localization with OccupancyGridMapper and uncertainty estimation. Verified all tests passed. |
+| 2026-11-23 | Merged latest `dev/kangbo` updates into `dev/bhavan`. Resolved `localisation.py` conflict by incorporating obstacle caching, removed duplicate calls in `explorer.py` and `slam.py`, and verified compilation. |
