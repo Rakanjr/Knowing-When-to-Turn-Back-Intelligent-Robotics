@@ -21,6 +21,7 @@ from robot.planning.search import search
 class Planner(PlannerModule):
     def __init__(self):
         self.target = None  # (x, y) of the frontier we are heading for
+        self.visited = []    # (x, y) of targets we reached, never chosen again
 
     def update(self, occ_map: OccupancyMap, pose: Pose) -> PlanOutput:
         robot = (pose.x, pose.y)
@@ -42,13 +43,20 @@ class Planner(PlannerModule):
 
         # 3. Frontier (Dijkstra). Only "done" once the robot can see its own square:
         #    on an unexplored map there are no frontiers either, but it has only just started.
-        path_to_frontier = self.frontier_path(cmap, cost, start)
+        path_to_frontier = self.frontier_path(cmap, cost, start,robot)
         exploration_done = self.target is None and cmap.grid[start] == FREE
 
         return PlanOutput(path_to_frontier, path_home, route_home_m, bool(exploration_done))
 
-    def frontier_path(self, cmap, cost, start):
-        goals = {cell for f in find_frontiers(cmap) for cell in f}
+    def frontier_path(self, cmap, cost, start, robot):
+        # Reached the target but the lidar couldn't clear it (e.g. a "not sure" patch):
+        # remember it, or the robot waits there forever.
+        if self.target is not None and math.dist(robot, self.target) <= cfg.WAYPOINT_REACHED_M:
+            self.visited.append(self.target)
+            self.target = None
+        goals = {cell for f in find_frontiers(cmap) for cell in f
+                 if all(math.dist(cmap.cell_to_world(*cell), v) > cfg.MIN_FRONTIER_SIZE_M
+                        for v in self.visited)}
         cells, cost_new = search(cmap, cost, start, goals)  # nearest frontier
         if not cells:
             self.target = None

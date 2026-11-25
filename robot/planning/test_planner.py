@@ -69,6 +69,25 @@ switched = p.update(two, Pose(2.3, 0.0, 0.0)).path_to_frontier[-1] # right is mu
 assert first[0] < 0 and kept[0] < 0, "keeps the left door"
 assert switched[0] > 2.5, "switches to the right door"
 
+# 6. A "not sure" patch the lidar can never clear (Yuhao's stall): once the robot
+#    reaches a target it moves on, and finishes instead of waiting there forever.
+patchy = room(right_door=False)
+pr0, pc0 = patchy.world_to_cell(1.0, 0.5)
+pr1, pc1 = patchy.world_to_cell(1.3, 0.8)
+patchy.grid[pr0:pr1, pc0:pc1] = 0.45
+p = Planner()
+pose = Pose(0.0, 0.0, 0.0)
+targets = []
+for _ in range(20):
+    out = p.update(patchy, pose)
+    if out.exploration_done:
+        break
+    targets.append(out.path_to_frontier[-1])
+    pose = Pose(*targets[-1], 0.0)   # drive straight onto the target, like the controller
+assert out.exploration_done, "finishes instead of waiting at the patch"
+assert len(set(targets)) == len(targets), "never sent back to a target it already reached"
+print(f"stuck patch: {len(targets)} targets visited, then done")
+
 print("all planner checks passed")
 
 # Plot case 1: the planner's waypoints (dots) on the map.
