@@ -129,3 +129,42 @@ Details and picture in [TESTS.md](TESTS.md).
 
 ### Still to check
 How it behaves on a real map once Kangbo's mapping is merged (16 to 17 Nov), and its speed on a big office.
+
+---
+
+## 25 Nov: fixing the "stuck at a frontier" stall, and the first run with real SLAM
+
+### What I did
+Fixed a stall Yuhao found in his true-pose test: the robot stopped next to a frontier and waited there forever. Added a test for it (`test_planner.py`, test 6), then ran the full system in Webots with the real SLAM to check the fix.
+
+### The problem
+- Normally, when the robot reaches a frontier, the lidar sees the unknown space behind it, the frontier disappears, and the planner picks a new one.
+- Some frontiers never disappear. For example, a patch of the map that SLAM keeps reading as "not sure" counts as unknown forever.
+- The robot drove up to such a frontier, the controller stopped it (within 15 cm counts as "arrived"), and the planner sent it to the same spot on every update. `exploration_done` stayed False, so the robot never moved on or went home.
+- The root cause: the planner had no memory of the targets it had already reached.
+
+### How the fix works
+1. If the robot is within 15 cm of its current target, the planner remembers that spot as "visited" and drops the target.
+2. When looking for the nearest frontier, it skips any frontier square within 30 cm of a visited spot.
+3. If only visited frontiers are left, there is no target, so exploration counts as finished and the robot can go home.
+
+### Decisions and why
+- **"Reached" uses the controller's own distance (`WAYPOINT_REACHED_M`, 15 cm).** The planner and the controller then agree on what "arrived" means. If the planner used a smaller number, the controller would stop while the planner was still waiting.
+- **The skip distance reuses `MIN_FRONTIER_SIZE_M` (30 cm).** A leftover piece of frontier smaller than that is ignored anyway, and reusing an existing setting meant no change to the shared `config.py`.
+- **Trade-off:** a skipped frontier is never visited again, even if it would later have become a real one. But a frontier the robot stood right next to and still couldn't clear is almost always a map artefact, so this is the usual approach in frontier exploration.
+
+### Tests
+- **Hand-drawn map (test 6):** a closed room with a "not sure" patch the lidar can never clear. Before the fix, the planner kept the same target forever. After it, the robot visits 4 targets around the patch and then finishes. The test fails without the fix and passes with it. All earlier planner tests still pass.
+- **Webots, true pose, small office seed 100:** the robot no longer froze where Yuhao's run did. It kept exploring until the battery ran out.
+
+Details and the map picture in [TESTS.md](TESTS.md) (sections 6 and 7).
+
+### Problems found (not in my part)
+The Webots run showed that **SLAM got lost early and didn't know it**. Its heading suddenly went wrong by about 66 degrees and never recovered, so by the end it was several metres off. Its uncertainty (`pos_std`) still said a few millimetres the whole time. This matters for the whole project:
+- "Ours" only grows the reserve when the uncertainty grows, so it never did.
+- In true-pose mode, the map is still built from SLAM's wrong position, so the planner got a correct position on a scrambled map. That is probably why the robot looped in a corner, sat still with no route home, and ran out of battery near the charger.
+
+I sent the evidence to the team (Bhavan: particles too tightly bunched to recover; Jidnyesh: odometry during turns; Kangbo: an uncertainty measure that can notice being lost) and suggested a small PR so true-pose mode also builds the map from the true position.
+
+### Still to check
+How the planner behaves on a correct map. Once true-pose mode builds the map from the true position, rerun this test and check the corner loop and the "no route home" are gone.
