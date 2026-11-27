@@ -28,8 +28,8 @@ from robot.interfaces import LidarScan, OccupancyMap, Pose
 # Inverse sensor model parameters. These are intentionally isolated here so
 # the team can move them into shared config.py through a small PR if desired.
 # A single hit gives p(occupied) ~= 0.70; a single miss gives p(occupied) ~= 0.40.
-_DEFAULT_L_FREE = -0.40
-_DEFAULT_L_OCCUPIED = 0.85
+_DEFAULT_L_FREE = -0.25
+_DEFAULT_L_OCCUPIED = 1.20
 _DEFAULT_LOG_ODDS_MIN = -5.0
 _DEFAULT_LOG_ODDS_MAX = 5.0
 
