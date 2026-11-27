@@ -115,6 +115,9 @@ DRAIN_PER_SECOND = 0.01
 FIXED_RESERVE = 5.0             # baseline: always keep this much spare
 UNCERTAINTY_BASE_RESERVE = 2.0  # ours: reserve = base + gain * position_std
 UNCERTAINTY_GAIN = 10.0         # extra reserve per metre of position spread
+# Reserve adjustment when scan matching becomes unreliable.
+SCAN_MATCH_BAD_THRESHOLD = 0.35
+SCAN_MATCH_RESERVE_GAIN = 5.0
 
 # --------------------------------------------------------------------------
 # Office presets (Abdullah), from the proposal

@@ -350,43 +350,7 @@ class OccupancyGridMapper:
         self._refresh_probability_grid()
         return self.map
 
-    def update_with_particles(
-        self,
-        scan: LidarScan,
-        particles: np.ndarray,
-        weights: np.ndarray,
-    ) -> OccupancyMap:
-        """Update the map using every particle, weighted by its probability.
-
-        ``particles`` has shape (N, 3) with [x, y, theta]. ``weights`` has
-        shape (N,), is finite/non-negative and is normalised internally.
-        Each particle casts the same LiDAR scan from its own pose. Free-space
-        and occupied-cell log-odds increments are multiplied by that
-        particle's normalised weight. The map is refreshed only once per scan.
-        """
-        p = np.asarray(particles, dtype=float)
-        w = np.asarray(weights, dtype=float)
-        if p.ndim != 2 or p.shape[1] != 3 or p.shape[0] == 0:
-            raise ValueError("particles must have shape (N, 3), with N > 0")
-        if w.shape != (p.shape[0],):
-            raise ValueError(f"weights must have shape ({p.shape[0]},)")
-        if not np.all(np.isfinite(p)):
-            raise ValueError("particles must contain only finite values")
-        if not np.all(np.isfinite(w)) or np.any(w < 0.0):
-            raise ValueError("weights must be finite and non-negative")
-        total = float(np.sum(w))
-        if total <= 0.0:
-            raise ValueError("weights must have a positive sum")
-        w = w / total
-
-        for particle, weight in zip(p, w):
-            if weight > 0.0:
-                pose = Pose(float(particle[0]), float(particle[1]), float(particle[2]))
-                self._integrate_scan(scan, pose, float(weight))
-
-        self._refresh_probability_grid()
-        return self.map
-
+    
     def _refresh_probability_grid(self) -> None:
         # Sigmoid(log-odds). Untouched cells remain exactly 0.5 (unknown).
         self.map.grid[:, :] = 1.0 / (1.0 + np.exp(-self.log_odds))

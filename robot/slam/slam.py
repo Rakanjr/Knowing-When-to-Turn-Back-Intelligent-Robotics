@@ -86,6 +86,7 @@ class Slam(SlamModule):
             "pos_std_m",
             "heading_std_rad",
             "n_eff",
+            "scan_match_quality",
         ]
         try:
             self.log_file = self.log_path.open("w", newline="", encoding="utf-8")
@@ -110,6 +111,8 @@ class Slam(SlamModule):
         particles,
         weights,
         scan: LidarScan,
+        scan_match_quality: Optional[float] = None,
+        mapping_pose: Optional[Pose] = None,
     ) -> SlamOutput:
         """Update pose, pose uncertainty and map from one particle cloud.
 
@@ -122,14 +125,24 @@ class Slam(SlamModule):
         Slam.update() during the normal Webots run.
         """
         self.pose, uncertainty, self.last_covariance = summarise_particles(
-            particles, weights
+            particles,
+            weights,
+            scan_match_quality=scan_match_quality,
         )
-        self.map = self.mapper.update_with_particles(scan, particles, weights)
-        return SlamOutput(
-            pose=self.pose,
-            map=self.map,
-            uncertainty=uncertainty,
-        )
+
+        # Use ground-truth pose for mapping in True-pose mode.
+        # Otherwise, retain weighted particle mapping.
+        if mapping_pose is None:
+            self.map = self.mapper.update_with_particles(
+                scan,
+                particles,
+                weights,
+            )
+        else:
+            self.map = self.mapper.update(
+                scan,
+                mapping_pose,
+            )
 
     def _log_status(self, output: SlamOutput) -> None:
         """Print periodic status and append the trajectory CSV row."""
@@ -160,6 +173,11 @@ class Slam(SlamModule):
                         "pos_std_m": round(uncertainty.position_std, 4),
                         "heading_std_rad": round(uncertainty.heading_std, 4),
                         "n_eff": round(uncertainty.effective_particles, 1),
+                        "scan_match_quality": (
+                            round(uncertainty.scan_match_quality, 4)
+                            if uncertainty.scan_match_quality is not None
+                            else None
+                            ),
                     }
                 )
                 # 降低强制刷盘频率，避免 I/O 阻塞 Webots 主循环
@@ -169,7 +187,12 @@ class Slam(SlamModule):
                 print(f"[SLAM][WARNING] Could not write trajectory row: {exc}")
                 self.writer = None
 
-    def update(self, odom: OdometryDelta, scan: LidarScan) -> SlamOutput:
+    def update(
+        self,
+        odom: OdometryDelta,
+        scan: LidarScan,
+        mapping_pose: Optional[Pose] = None,
+    ) -> SlamOutput:
         """Run one PF localisation step followed by throttled occupancy-map update.
 
         This signature exactly matches SlamModule.update(odom, scan), so
@@ -229,6 +252,12 @@ class Slam(SlamModule):
             self.localiser.particles,
             self.localiser.weights,
             scan,
+            scan_match_quality=getattr(
+                self.localiser,
+                "last_scan_match_quality",
+                None,
+            ),
+            mapping_pose=mapping_pose,
         )
 
         self._log_status(output)

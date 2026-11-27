@@ -52,6 +52,9 @@ class ParticleFilter:
         self.weights = np.full(self.num_particles, 1.0 / self.num_particles, dtype=np.float64)
         self._has_obstacles = False
 
+        # Best scan-to-map matching quality from the latest update.
+        self.last_scan_match_quality: Optional[float] = None
+
         if init_pose is None:
             init_pose = Pose(cfg.CHARGER_X, cfg.CHARGER_Y, 0.0)
 
@@ -111,18 +114,21 @@ class ParticleFilter:
         # Valid range mask
         valid = np.isfinite(ranges) & (ranges >= scan.min_range) & (ranges <= scan.max_range)
         if not np.any(valid):
-            return
+            self.last_scan_match_quality = None
+        return
 
         ranges = ranges[valid]
         angles = angles[valid]
 
         occupied_threshold = getattr(cfg, "OCC_OCCUPIED_MIN", 0.65)
 
-        # Check if the map has at least some mapped occupied cells (cached once true)
         if occ_map.grid is None:
+            self.last_scan_match_quality = None
             return
+
         if not self._has_obstacles:
             if np.sum(occ_map.grid >= occupied_threshold) < 5:
+                self.last_scan_match_quality = None
                 return
             self._has_obstacles = True
 
@@ -179,6 +185,16 @@ class ParticleFilter:
 
         # Sum log-likelihood across all evaluated beams for each particle
         log_scores = np.sum(np.log(probs), axis=1)
+
+        # Calculate the geometric-mean scan matching quality.
+        # The value is between approximately 0.1 and 1.0.
+        num_beams = probs.shape[1]
+
+        if num_beams > 0:
+            particle_quality = np.exp(log_scores / num_beams)
+            self.last_scan_match_quality = float(np.max(particle_quality))
+        else:
+            self.last_scan_match_quality = None
 
         # Combine with current particle weights
         log_weights = np.log(self.weights + 1e-300) + log_scores

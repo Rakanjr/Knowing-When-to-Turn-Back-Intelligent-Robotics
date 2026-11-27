@@ -137,6 +137,7 @@ class Uncertainty:
     position_std: float         # metres: spread of particle positions
     heading_std: float          # radians: spread of particle headings
     effective_particles: float  # 1 / sum(w^2); low = the filter is struggling
+    scan_match_quality: Optional[float] = None
 
 
 @dataclass

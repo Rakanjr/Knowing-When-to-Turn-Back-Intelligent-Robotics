@@ -39,6 +39,7 @@ def normalise_weights(weights: Optional[np.ndarray], count: int) -> np.ndarray:
 def summarise_particles(
     particles: np.ndarray,
     weights: Optional[np.ndarray],
+    scan_match_quality: Optional[float] = None,
 ) -> Tuple[Pose, Uncertainty, np.ndarray]:
     """Return weighted pose, uncertainty and 2x2 position covariance.
 
@@ -74,10 +75,15 @@ def summarise_particles(
     effective_particles = float(1.0 / np.sum(w * w))
 
     return (
-        Pose(mean_x, mean_y, mean_theta),
-        Uncertainty(position_std, heading_std, effective_particles),
-        covariance,
-    )
+    Pose(mean_x, mean_y, mean_theta),
+    Uncertainty(
+        position_std=position_std,
+        heading_std=heading_std,
+        effective_particles=effective_particles,
+        scan_match_quality=scan_match_quality,
+    ),
+    covariance,
+)
 
 
 def effective_sample_size(weights: np.ndarray) -> float:

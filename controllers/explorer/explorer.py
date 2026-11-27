@@ -174,6 +174,7 @@ def main() -> None:
         "pos_std_m",
         "heading_std_rad",
         "n_eff",
+        "scan_match_quality",
     ]
 
     quality_writer = csv.DictWriter(
@@ -216,22 +217,30 @@ def main() -> None:
         t = robot.getTime()
 
         # 1-2. Sensors and odometry
-        odom = odometry.update(left_encoder.getValue(), right_encoder.getValue())
+        odom = odometry.update(
+            left_encoder.getValue(),
+            right_encoder.getValue(),
+            )
         scan = read_scan(lidar, angles)
-        
-
-        # 3. SLAM
-        estimate = slam.update(odom, scan)
-
-        # Update map visualization every 5 simulation steps
-        if step % 5 == 0:
-            map_viewer.update(estimate.map, estimate.pose)
-
-        
+        # Read the ground-truth pose before updating SLAM.
         true_pose = read_true_pose(self_node) if self_node is not None else None
+        
+        # Select the pose used for occupancy-grid mapping.
+        mapping_pose = true_pose if cfg.USE_TRUE_POSE else None
+        
+        # 3. SLAM
+        estimate = slam.update(
+            odom,
+            scan,
+            mapping_pose=mapping_pose,
+            )
 
-        # Keep the original pose selection for navigation.
+        # Select the pose used for navigation and visualisation.
         pose = true_pose if cfg.USE_TRUE_POSE else estimate.pose
+        
+        # Update map visualisation every 5 simulation steps.
+        if step % 5 == 0:
+            map_viewer.update(estimate.map, pose)
 
         # Calculate the actual position and heading errors.
         position_error = estimate.pose.distance_to(
@@ -256,9 +265,7 @@ def main() -> None:
         moved = abs(odom.forward)
         distance_m += moved
 
-        # 5. Battery
-        moved = abs(odom.forward)
-        distance_m += moved
+        
 
         # Record ground-truth error and uncertainty at the same timestep.
         quality_writer.writerow({
@@ -289,6 +296,11 @@ def main() -> None:
             "n_eff": round(
                 estimate.uncertainty.effective_particles, 2
             ),
+            "scan_match_quality": (
+                 round(estimate.uncertainty.scan_match_quality, 6)
+                 if estimate.uncertainty.scan_match_quality is not None
+                 else ""
+            ),
         })
 
         # Flush each row so data is preserved if Webots stops unexpectedly.
@@ -303,7 +315,6 @@ def main() -> None:
         )
 
         
-        status = battery.update(moved, dt, plan.route_home_m, estimate.uncertainty, pose)
 
         # 6. Choose a path and drive it
         if status.state == BatteryState.EXPLORE:
