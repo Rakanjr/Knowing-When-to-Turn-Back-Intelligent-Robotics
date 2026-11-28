@@ -1,0 +1,80 @@
+{
+  "manifest": {
+    "source_commit": "365676b",
+    "preset": "small",
+    "seed": 100,
+    "mode": "fixed",
+    "true_pose": false,
+    "base": 2,
+    "gain": 10,
+    "max_sim_time_s": 1800,
+    "numpy_seed": 100,
+    "world_sha256": "a8a957275233f4106b3e55acd93cc5fe25fb309d8851b1fe7a2c031dd1693dc4",
+    "changes": [
+      "configuration overrides in isolated copy",
+      "deterministic numpy seed",
+      "disable intermediate map rendering only; final map still saved",
+      "observational battery CSV"
+    ],
+    "purpose": "Full-duration practice integration run, not final evaluation",
+    "fixed_reserve": 5
+  },
+  "completed": true,
+  "result": {
+    "preset": "small",
+    "seed": "100",
+    "version": "baseline",
+    "outcome": "timeout",
+    "sim_time_s": "1800.0",
+    "distance_m": "98.29",
+    "final_level": "32.85",
+    "coverage": "",
+    "mean_pose_error_m": "1.151"
+  },
+  "first_return": null,
+  "first_exploration_done": null,
+  "last_trace": {
+    "time_s": "1800.0",
+    "state": "explore",
+    "level": "32.85361304996917",
+    "reserve": "5.0",
+    "route_home_m": "10.26304250543436",
+    "predicted_cost": "5.8157240864128035",
+    "position_std": "0.006397751015298264",
+    "true_home_m": "7.312869196504484",
+    "estimated_home_m": "8.284564185893476",
+    "exploration_done": "False",
+    "distance_m": "98.29341390004619"
+  },
+  "physical_docking_radius_m": 0.25,
+  "physical_docking_at_end": false,
+  "actual_return_consumption": null,
+  "prediction_error": null,
+  "statistics": {
+    "position_std": {
+      "min": 9.142147189319244e-09,
+      "median": 0.003010406507182871,
+      "p95": 0.008293993941746205,
+      "max": 0.026310956945827912
+    },
+    "reserve": {
+      "min": 5.0,
+      "median": 5.0,
+      "p95": 5.0,
+      "max": 5.0
+    },
+    "level": {
+      "min": 32.85361304996917,
+      "median": 68.09749311996515,
+      "p95": 96.0100951839955,
+      "max": 99.99968
+    },
+    "error_m": {
+      "min": 0.00126,
+      "median": 1.26122,
+      "p95": 2.199364,
+      "max": 2.70482
+    }
+  },
+  "last_minute_distance_m": 2.337667200002386
+}

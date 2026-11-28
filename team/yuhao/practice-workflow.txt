@@ -1,0 +1,94 @@
+Battery practice workflow - prepared 28 November 2026
+
+Status: offline preparation and checks only. No final parameter selection.
+The helper is owned by Yuhao and complements the team's batch runner; it does
+not replace Abdullah's final evaluation workflow or modify the shared schema.
+
+Commands below run from the repository root with the project Python selected.
+
+1. After the team fixes are merged, fetch origin and prepare a NEW batch folder:
+
+python -B -m robot.battery.practice_batch prepare --ref origin/development --batch results/practice-next --seeds 100 101 102 103 104 --presets small --drain-scale 1.5
+
+This creates 15 jobs (fixed, adaptive and truepose). Other presets may be added:
+--presets small medium large large_low
+Do not call 15 small-office jobs a completed four-preset calibration.
+Use --base and --gain only for candidate values agreed before comparison.
+The default preserves the chosen commit's reserve constants. A newly integrated
+scan-quality term is retained from that commit, not silently removed or tuned.
+Record agreement on its definition and parameters before comparisons.
+
+2. Check the prepared source BEFORE running:
+
+python -B -m robot.battery.practice_batch check --batch results/practice-next
+
+Checks include duplicate SLAM methods, missing SLAM returns, premature scoring
+returns, three ordinary SLAM steps, true pose reaching map construction, and
+battery reserve compatibility. The optional scan-quality field is checked if
+present: missing quality preserves the original formula, poor quality must
+increase reserve when that term is enabled, and fixed reserve ignores it.
+These are API/smoke checks, not evidence of reliable localisation or docking.
+
+3. Preview; this does NOT launch Webots:
+
+python -B -m robot.battery.practice_batch run --batch results/practice-next
+
+4. When the common setup is accepted and checks pass, execute:
+
+python -B -m robot.battery.practice_batch run --batch results/practice-next --execute --webots "D:\Webots\msys64\mingw64\bin\webots.exe"
+
+Jobs run sequentially on port 1240. Set --port if it is occupied. Each job has
+a default real-time limit of 3600 seconds (--wall-timeout to change it). This
+is an execution limit, not the simulation horizon. Wall-time stops/errors are
+kept as incomplete and must not be presented as ordinary simulation timeouts.
+Completed or failed execution records are not rerun or overwritten. An
+interrupted folder without an execution record is preserved and blocks reuse;
+prepare a new batch to retry. Do not run two instances on the same batch.
+
+5. Summarise every planned job, including errors and jobs not yet run:
+
+python -B -m robot.battery.practice_batch summarize --batch results/practice-next
+
+Artifacts: summary.csv / summary.json, per-job manifests/configuration,
+console.log, execution.json, battery_trace.csv and battery_summary.json.
+The original team controller still writes its run and SLAM-quality outputs.
+Coverage stays missing unless the team's controller supplies it. Do not use
+zero for a missing metric or silently exclude failed/incomplete jobs.
+
+Outcome interpretation
+- verified_docked: DOCKED reported AND true distance within configured radius.
+- false_docking: DOCKED reported but physical radius not reached.
+- docking_unverified: missing/invalid physical distance.
+- depleted_before_return / depleted_during_return.
+- timeout_before_return / timeout_during_return.
+- error_or_incomplete: absent final results or abnormal process completion.
+Reaching the radius during an unfinished run is not automatically docking.
+Failed-run return consumption measures only the attempted return, not the
+energy that would have been needed to finish it.
+
+Isolation and reproducibility
+The tool exports an immutable Git commit, never local uncommitted team code.
+It copies the source into each job, instruments observation calls using AST,
+and applies config overrides in the experiment process. No production source
+is modified. Input hashes are checked before execution. Every batch records
+the full source commit, world hashes, overrides and tool hashes.
+Both NumPy and Webots physics random seeds are explicitly set to the practice
+seed. This is stronger control than the earlier diagnostic copies; do not
+claim bit-for-bit reproducibility across versions/platforms or compare all
+historical trajectories as if they used an identical execution protocol.
+Only intermediate GUI drawing is deferred; the final occupancy map is saved.
+
+Validation on 28 November
+- Ten new tool tests passed; all 38 existing battery/contract tests passed.
+- Fifteen pending jobs prepared from development 67175a3; dry-run verified.
+- Development ordinary SLAM updates and battery checks pass, but the true-pose
+  mapping check fails because mapping_pose is not supported. Launch is blocked.
+- Kangbo snapshot b8b2c29 is structurally rejected for duplicate update(),
+  missing update_with_particles return and an unconditional scoring return.
+  A separate offline probe confirms reserve compatibility but gets NameError
+  for ordinary SLAM update and rejects the true-pose signature.
+- Kangbo's branch also lacks the generated practice world used by this tool;
+  use the team's integrated commit rather than directly running that branch.
+
+No new Webots batch or final evaluation has been run by this preparation.
+README and production drain/reserve settings remain unchanged.

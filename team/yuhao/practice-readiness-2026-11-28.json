@@ -1,0 +1,15 @@
+{
+  "source_commit": "67175a30ad457b14c23266eba3676578b74bbbae",
+  "structural_failures": [],
+  "runtime": {
+    "passed": [
+      "reserve monotonicity, missing-quality fallback and fixed independence",
+      "three ordinary SLAM updates"
+    ],
+    "failures": [
+      "true-pose argument reaches map construction: AssertionError: mapping_pose not supported"
+    ],
+    "scan_quality_field": false
+  },
+  "ready": false
+}

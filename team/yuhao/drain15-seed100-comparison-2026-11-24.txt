@@ -1,0 +1,29 @@
+1.5x drain: seed-100 integration gate
+24 November 2026
+
+Source development 365676b; small practice seed 100; three policies.
+Distance drain 0.75 units/m; time drain 0.015 units/s; initial charge 100.
+Fixed reserve 5; adaptive base 2, gain 10; limit 1800 simulation seconds.
+All runs use NumPy seed 100. Full manifests and raw traces are retained.
+No final evaluation seeds used. No production defaults or README changed.
+
+Policy | Outcome | Time(s) | Charge | First RETURN(s) | True final home(m)
+fixed | timeout | 1800.0 | 6.01 | 1686.016 | 5.9736
+  RETURN charge=12.8632, predicted cost=7.8651, reserve=5.0000; actual return-phase consumption=6.8483.
+  Longest under-1mm odometry interval: {"seconds": 13.632000000000062, "start_s": 564.832, "end_s": 578.464, "state": "explore", "displacement_odometry_m": 0.0008289600000104258}
+adaptive | dead | 1687.62 | 0.0 | 1559.712 | 2.3810
+  RETURN charge=12.7784, predicted cost=10.8305, reserve=2.0361; actual return-phase consumption=12.7784.
+  Longest under-1mm odometry interval: {"seconds": 13.632000000000062, "start_s": 564.832, "end_s": 578.464, "state": "explore", "displacement_odometry_m": 0.0008289600000104258}
+truepose | timeout | 1800.0 | 57.13 | N/A | 6.2748
+  Longest under-1mm odometry interval: {"seconds": 1436.096, "start_s": 363.904, "end_s": 1800.0, "state": "explore", "displacement_odometry_m": 0.0}
+
+Limitations:
+This is one practice seed, not a completed five-seed calibration or a final result.
+A docked status must be checked against the true 0.25m charger radius.
+For non-docking runs, recorded return-phase consumption is consumption until
+termination, not the energy required to successfully reach home.
+No complete successful return means its required reserve cannot be measured.
+Coverage remains unavailable in the shared output. No winner is selected.
+Intermediate map rendering was disabled; navigation/SLAM algorithms were preserved.
+Source snapshots, overrides, logs, results and telemetry are in sibling run folders.
+Do not change shared navigation or experimental settings without team review.

@@ -1,0 +1,62 @@
+Full-duration practice check: fixed versus uncertainty reserve
+24 November 2026
+
+Source: development 365676b, separate local worktree.
+Scope: small office, practice seed 100 only. These are not final evaluation
+results and do not establish performance on seeds 101-104 or other presets.
+
+Protocol
+Both runs used estimated pose, initial charge 100, the same generated world,
+NumPy random seed 100, and the existing 1800-second simulation limit.
+The fixed policy used reserve 5. The adaptive policy used base 2 and gain 10.
+Isolated copies disabled intermediate map rendering and added observational
+battery telemetry. No production navigation/SLAM logic was changed. Final maps
+were still saved. The original personal branch and README were untouched.
+
+Results (both runs)
+Outcome: timeout at 1800.00 simulation seconds.
+Distance: 98.29 m. Remaining charge: 32.85 units.
+RETURN was never entered. Exploration completion was never reported.
+Final true charger distance: 7.313 m; estimated distance: 8.285 m.
+Final planned route length: 10.263 m; predicted return cost: 5.816 units.
+Mean position error: 1.151 m; median: 1.261 m; maximum: 2.705 m.
+No Python traceback was observed; both Webots processes exited with code zero.
+Coverage is absent from the current shared results output (coverage=None).
+Return-phase consumption and prediction error are N/A: no return occurred.
+
+Adaptive policy details
+Position spread median: 0.003010 m; 95th percentile: 0.008294 m.
+Maximum spread: 0.026311 m.
+Reserve median: 2.0301 units; maximum: 2.2631 units.
+The small spread must not be interpreted as a calibrated position-error bound.
+
+Interpretation
+At the final step, the adaptive threshold was about 7.880 units and the fixed
+threshold was about 10.816 units, both well below the 32.854 units remaining.
+The shared controller stops at the time limit; the battery decision contains
+no deadline-aware return condition. Thus this pair does not measure differences
+in completed return performance. It is a timeout-before-return observation,
+not battery depletion or failure while following a return route.
+
+Offline threshold sensitivity (not new simulated experiments)
+On the recorded exploration trajectory, the minimum level minus predicted
+return cost was 27.0379 units. With base 2, the smallest gain that could trigger
+a first return somewhere on that trajectory was approximately 1422.88.
+These values are not recommended settings and do not predict the trajectory
+or docking outcome after a policy first changes the action.
+
+Next team decisions
+1. Ask Rakan/Abdullah how time-limit terminations are intended to interact with
+   the battery-limited research question. Agree any common time/capacity/drain
+   change for all policies before applying it; do not inflate reserve merely
+   to force a difference in this one world.
+2. Confirm the observed spread scale with Kangbo before selecting gain values.
+3. Continue matched practice runs on seeds 100-104 and the agreed presets;
+   include physical docking and coverage, and retain all timeouts/failures.
+4. Select parameters only from practice evidence, then freeze for seeds 0-9.
+
+Evidence
+Sibling folders reserve-full-small100-20261124 and
+reserve-fixed-small100-20261124 contain manifests, console logs, battery traces,
+SLAM quality traces, occupancy maps and run results. JSON summaries are stored
+beside this report. No reserve settings have been selected or uploaded.

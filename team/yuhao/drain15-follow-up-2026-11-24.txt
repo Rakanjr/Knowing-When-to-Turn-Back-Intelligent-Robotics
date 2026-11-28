@@ -1,0 +1,47 @@
+1.5x drain: follow-up integration findings
+
+The three seed-100 runs are complete. They are practice diagnostics, not final
+evaluation. No candidate is selected and no production setting is changed.
+See drain15-seed100-comparison-2026-11-24.txt and the three JSON summaries.
+
+The adaptive run returned at 1559.712 s with 12.7784 units, but depleted at
+1687.616 s while 2.3810 m from the charger. Predicted return cost at the switch
+was 10.8305 units. Actual successful-return cost remains unknown because the
+robot never arrived. This suggests insufficient protection for this trajectory;
+it does not by itself determine the appropriate reserve or prove a root cause.
+
+The fixed run returned at 1686.016 s and timed out at 1800 s with 6.01 units
+remaining, still 5.9736 m from the charger. It did not deplete.
+
+The true-pose run travelled 21.1651 m then stopped accumulating odometry from
+363.904 s to 1800 s, while state remained EXPLORE. Final true charger distance
+was 6.2748 m and charge was 57.13 units.
+
+Concrete offline replay of the true-pose final map:
+- True pose (rounded quality CSV): (4.66077, 4.20127, 1.68390).
+- SLAM estimate: (1.08404, 3.24176).
+- A fresh Planner returned frontier path [(4.65, 4.35)].
+- Distance to this target: 0.149119 m; exploration_done=False.
+- WAYPOINT_REACHED_M is 0.15 m. The controller returns zero wheel speeds
+  for this pose/path with a clear scan, confirmed by a direct replay.
+This reproduces a planner/controller target-completion mismatch on the saved
+snapshot. It is not a replay of every original sensor reading or proof that
+this is the only cause. Ask the planning/control owners to review target
+consumption/reselection when the controller considers a frontier reached.
+Also note that true-pose navigation still uses a map built from estimated SLAM
+poses; it is not a ground-truth mapping oracle.
+
+Reproducibility limitation:
+Fixed and adaptive trajectories began diverging before either switched to
+RETURN. The first odometry difference above 10 micrometres was at 903.04 s.
+Both used the same NumPy seed; this does not establish fully deterministic
+simulator behaviour. Do not attribute every outcome difference to reserve.
+
+Recommended next gate:
+Review the stationary true-pose reference with Rakan/Jidnyesh and the uncertainty
+scale with Kangbo. Retain all three outcomes. After the common setup is accepted,
+continue the five-seed calibration and reserve candidates. Do not declare the
+1.5x drain validated across seeds 100-104 from this single-seed gate.
+
+All generated project notes are English. README was not edited. Original
+personal branch and remote shared branches were not modified.

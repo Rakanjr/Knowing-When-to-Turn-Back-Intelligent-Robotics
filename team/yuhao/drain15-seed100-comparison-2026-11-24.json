@@ -1,0 +1,425 @@
+[
+  {
+    "manifest": {
+      "source_commit": "365676b",
+      "preset": "small",
+      "seed": 100,
+      "mode": "fixed",
+      "true_pose": false,
+      "base": 2,
+      "gain": 10,
+      "max_sim_time_s": 1800,
+      "numpy_seed": 100,
+      "world_sha256": "a8a957275233f4106b3e55acd93cc5fe25fb309d8851b1fe7a2c031dd1693dc4",
+      "changes": [
+        "configuration overrides in isolated copy",
+        "deterministic numpy seed",
+        "disable intermediate map rendering only; final map still saved",
+        "observational battery CSV"
+      ],
+      "purpose": "Practice seed 100 gate before wider drain calibration; not final evaluation",
+      "drain_multiplier": 1.5,
+      "drain_per_metre": 0.75,
+      "drain_per_second": 0.015,
+      "fixed_reserve": 5,
+      "source_hashes": {
+        "robot/config.py": "518f7ad5dd9518028fb76bcd8bfb6fe33596d99d7e84f459d59059837eb7227f",
+        "robot/interfaces.py": "7c76ef7c4fbad78dd3235d56d7a24601bd2c4257c8d6c9cec7d5791e15691598",
+        "robot/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/battery/battery.py": "c2b92c0d65fb6f687a06000b88c8c2ff1058175ad1cd07de342d2efcd76b8215",
+        "robot/battery/compare_reserves.py": "c729cc81fcdb12363260e43920cb8090ee72113370826cbf40dd423995801d13",
+        "robot/battery/confidence.py": "db1de2d57c6e4e2a06f0b998fd6fb77b558b6ae1f7f3ccb88298c85ea9c6cf42",
+        "robot/battery/test_battery.py": "8b04ac0d3e679f807781a1875efd20191005e92c5005950c2f0f84cdf1c3b3be",
+        "robot/battery/test_confidence.py": "3e56cc54653b762de4b09ad285091a4305249fe9997172f99b88d497e9e3c5ab",
+        "robot/battery/test_control_battery.py": "91cde9d4fd1af19a0832d2181120c57eb58541bb907a2f25ecfcd587344951a4",
+        "robot/battery/test_navigation_battery.py": "717e9f781d5dcf7e10108f4d640274fa88c8dc3dabafa65f602f60d41ef44584",
+        "robot/battery/test_particle_battery.py": "ef68d9a6cf00363d3477f4b0ff2f4264f254a0cc599eda94cea43370e3715bcb",
+        "robot/battery/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/control/controller.py": "677756045422a22e900c1e2b439fca9286c9dddcefbfff06551c0b1878745759",
+        "robot/control/odometry.py": "b732c497e0160a488ae5466685d013ffe2a50b19e89dce9e9c20437b0a29ee76",
+        "robot/control/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/planning/costmap.py": "003d8d39d6e71f0d10609f274ed761729391700c66e3b1495bc39c72a8b68a55",
+        "robot/planning/frontiers.py": "f75841b89d9b9da7f488e15e5c95da1ef526888bc263b1f04f27c0592e861a4b",
+        "robot/planning/planner.py": "a6051e5bc16b5f44e0791ecf4816ed297dc29fedaba6105725cdd4bd1574d746",
+        "robot/planning/search.py": "b9f347a1eec57078bfe36ce0d9e1d92c51d148f96c20cd947942405a65d9ae61",
+        "robot/planning/test_costmap.py": "981d9e4b24b2a48d517083d2fffba3a0d97f78af1b23de3400e5999592788ff0",
+        "robot/planning/test_frontiers.py": "dc8c25b759cb4cdd55c8ba3d76fdf9607d4c85ac43a950b82ba943b55d11dd78",
+        "robot/planning/test_planner.py": "18f700bd8cd1bba18a7a7d8252129f81a05af360de991203647d547ac85b9e19",
+        "robot/planning/test_search.py": "0f9de2a71072f822a851231dbdba4590aaa0bf86056a34f457d2707368ef44e8",
+        "robot/planning/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/slam/localisation.py": "fa0673924ebda207eb7a4a8241ba0cb4a9eb4a3196066541dc81b83fa29c2a23",
+        "robot/slam/mapping.py": "1ead37d3e52efcd8d9f2928853e227fa2fe08ce16af2fa07a89c1959e6abb02d",
+        "robot/slam/plot_trajectory.py": "13317006cd0ed36fe63002b566354a1785610fcaeea8ca1539bdb090cb89ed5f",
+        "robot/slam/slam.py": "3ac8e0aeb908edb0a4f3236da29d54cfd07a1e9f948e31b9d08315b4737be306",
+        "robot/slam/test_localisation.py": "274e1142adbb2fd2d72f721b3fe15370406d9aad5ff2b624993d2a9ce92506e2",
+        "robot/slam/uncertainty.py": "a434dc7bd8f2943834634d7b601261e9704e8cae762942f99398e39f7afb1e19",
+        "robot/slam/visualization.py": "44e3efd0e365d0bcfc6dc81cc29287125674ab269b3d8bccafb54d6a4f83f2b7",
+        "robot/slam/__init__.py": "3237ee05601df0c4b876ac76af1111c3db0ac2cefb9563a0e30e2f9c02269db8",
+        "robot/worldgen/generator.py": "7512bcc05b36d2d308251225c270a5f81fb9211635f59fecfe4b51ec72afc807",
+        "robot/worldgen/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "controllers/explorer/explorer.py": "832dd4f2c4bc82d039aea3a18fea8199905cf05778460fec70030a2953ec50bc"
+      }
+    },
+    "completed": true,
+    "result": {
+      "preset": "small",
+      "seed": "100",
+      "version": "baseline",
+      "outcome": "timeout",
+      "sim_time_s": "1800.0",
+      "distance_m": "89.31",
+      "final_level": "6.01",
+      "coverage": "",
+      "mean_pose_error_m": "1.955"
+    },
+    "first_return": {
+      "time_s": "1686.016",
+      "state": "return",
+      "level": "12.863244129996453",
+      "reserve": "5.0",
+      "route_home_m": "9.253060670351038",
+      "predicted_cost": "7.865101569798382",
+      "position_std": "0.002231196906353694",
+      "true_home_m": "6.710259525639736",
+      "estimated_home_m": "7.533120890914101",
+      "exploration_done": "False",
+      "distance_m": "82.46266116004236"
+    },
+    "first_exploration_done": null,
+    "last_trace": {
+      "time_s": "1800.0",
+      "state": "return",
+      "level": "6.014968329996368",
+      "reserve": "5.0",
+      "route_home_m": "3.6182049403477046",
+      "predicted_cost": "3.0754741992955488",
+      "position_std": "0.0006815643554357419",
+      "true_home_m": "5.973605814895973",
+      "estimated_home_m": "3.6182290821869523",
+      "exploration_done": "False",
+      "distance_m": "89.31401556004576"
+    },
+    "physical_docking_radius_m": 0.25,
+    "physical_docking_at_end": false,
+    "actual_return_consumption": 6.848275800000085,
+    "prediction_error": -1.016825769798297,
+    "statistics": {
+      "position_std": {
+        "min": 9.142147189319244e-09,
+        "median": 0.0030123569770059925,
+        "p95": 0.008025572114193403,
+        "max": 0.021356738967728325
+      },
+      "reserve": {
+        "min": 5.0,
+        "median": 5.0,
+        "p95": 5.0,
+        "max": 5.0
+      },
+      "level": {
+        "min": 6.014968329996368,
+        "median": 52.14623968000204,
+        "p95": 94.01514277599912,
+        "max": 99.99952
+      },
+      "error_m": {
+        "min": 0.00126,
+        "median": 1.24464,
+        "p95": 5.043006,
+        "max": 5.70457
+      }
+    },
+    "last_minute_distance_m": 1.33483284000242,
+    "longest_interval_with_under_1mm_odometry": {
+      "seconds": 13.632000000000062,
+      "start_s": 564.832,
+      "end_s": 578.464,
+      "state": "explore",
+      "displacement_odometry_m": 0.0008289600000104258
+    },
+    "execution": {
+      "exit_code": 0,
+      "wall_seconds": 650.25,
+      "command": "Webots batch fast no-rendering"
+    },
+    "label": "fixed"
+  },
+  {
+    "manifest": {
+      "source_commit": "365676b",
+      "preset": "small",
+      "seed": 100,
+      "mode": "uncertainty",
+      "true_pose": false,
+      "base": 2,
+      "gain": 10,
+      "max_sim_time_s": 1800,
+      "numpy_seed": 100,
+      "world_sha256": "a8a957275233f4106b3e55acd93cc5fe25fb309d8851b1fe7a2c031dd1693dc4",
+      "changes": [
+        "configuration overrides in isolated copy",
+        "deterministic numpy seed",
+        "disable intermediate map rendering only; final map still saved",
+        "observational battery CSV"
+      ],
+      "purpose": "Practice seed 100 gate before wider drain calibration; not final evaluation",
+      "drain_multiplier": 1.5,
+      "drain_per_metre": 0.75,
+      "drain_per_second": 0.015,
+      "fixed_reserve": 5,
+      "source_hashes": {
+        "robot/config.py": "518f7ad5dd9518028fb76bcd8bfb6fe33596d99d7e84f459d59059837eb7227f",
+        "robot/interfaces.py": "7c76ef7c4fbad78dd3235d56d7a24601bd2c4257c8d6c9cec7d5791e15691598",
+        "robot/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/battery/battery.py": "c2b92c0d65fb6f687a06000b88c8c2ff1058175ad1cd07de342d2efcd76b8215",
+        "robot/battery/compare_reserves.py": "c729cc81fcdb12363260e43920cb8090ee72113370826cbf40dd423995801d13",
+        "robot/battery/confidence.py": "db1de2d57c6e4e2a06f0b998fd6fb77b558b6ae1f7f3ccb88298c85ea9c6cf42",
+        "robot/battery/test_battery.py": "8b04ac0d3e679f807781a1875efd20191005e92c5005950c2f0f84cdf1c3b3be",
+        "robot/battery/test_confidence.py": "3e56cc54653b762de4b09ad285091a4305249fe9997172f99b88d497e9e3c5ab",
+        "robot/battery/test_control_battery.py": "91cde9d4fd1af19a0832d2181120c57eb58541bb907a2f25ecfcd587344951a4",
+        "robot/battery/test_navigation_battery.py": "717e9f781d5dcf7e10108f4d640274fa88c8dc3dabafa65f602f60d41ef44584",
+        "robot/battery/test_particle_battery.py": "ef68d9a6cf00363d3477f4b0ff2f4264f254a0cc599eda94cea43370e3715bcb",
+        "robot/battery/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/control/controller.py": "677756045422a22e900c1e2b439fca9286c9dddcefbfff06551c0b1878745759",
+        "robot/control/odometry.py": "b732c497e0160a488ae5466685d013ffe2a50b19e89dce9e9c20437b0a29ee76",
+        "robot/control/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/planning/costmap.py": "003d8d39d6e71f0d10609f274ed761729391700c66e3b1495bc39c72a8b68a55",
+        "robot/planning/frontiers.py": "f75841b89d9b9da7f488e15e5c95da1ef526888bc263b1f04f27c0592e861a4b",
+        "robot/planning/planner.py": "a6051e5bc16b5f44e0791ecf4816ed297dc29fedaba6105725cdd4bd1574d746",
+        "robot/planning/search.py": "b9f347a1eec57078bfe36ce0d9e1d92c51d148f96c20cd947942405a65d9ae61",
+        "robot/planning/test_costmap.py": "981d9e4b24b2a48d517083d2fffba3a0d97f78af1b23de3400e5999592788ff0",
+        "robot/planning/test_frontiers.py": "dc8c25b759cb4cdd55c8ba3d76fdf9607d4c85ac43a950b82ba943b55d11dd78",
+        "robot/planning/test_planner.py": "18f700bd8cd1bba18a7a7d8252129f81a05af360de991203647d547ac85b9e19",
+        "robot/planning/test_search.py": "0f9de2a71072f822a851231dbdba4590aaa0bf86056a34f457d2707368ef44e8",
+        "robot/planning/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/slam/localisation.py": "fa0673924ebda207eb7a4a8241ba0cb4a9eb4a3196066541dc81b83fa29c2a23",
+        "robot/slam/mapping.py": "1ead37d3e52efcd8d9f2928853e227fa2fe08ce16af2fa07a89c1959e6abb02d",
+        "robot/slam/plot_trajectory.py": "13317006cd0ed36fe63002b566354a1785610fcaeea8ca1539bdb090cb89ed5f",
+        "robot/slam/slam.py": "3ac8e0aeb908edb0a4f3236da29d54cfd07a1e9f948e31b9d08315b4737be306",
+        "robot/slam/test_localisation.py": "274e1142adbb2fd2d72f721b3fe15370406d9aad5ff2b624993d2a9ce92506e2",
+        "robot/slam/uncertainty.py": "a434dc7bd8f2943834634d7b601261e9704e8cae762942f99398e39f7afb1e19",
+        "robot/slam/visualization.py": "44e3efd0e365d0bcfc6dc81cc29287125674ab269b3d8bccafb54d6a4f83f2b7",
+        "robot/slam/__init__.py": "3237ee05601df0c4b876ac76af1111c3db0ac2cefb9563a0e30e2f9c02269db8",
+        "robot/worldgen/generator.py": "7512bcc05b36d2d308251225c270a5f81fb9211635f59fecfe4b51ec72afc807",
+        "robot/worldgen/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "controllers/explorer/explorer.py": "832dd4f2c4bc82d039aea3a18fea8199905cf05778460fec70030a2953ec50bc"
+      }
+    },
+    "completed": true,
+    "result": {
+      "preset": "small",
+      "seed": "100",
+      "version": "ours",
+      "outcome": "dead",
+      "sim_time_s": "1687.62",
+      "distance_m": "99.59",
+      "final_level": "0.0",
+      "coverage": "",
+      "mean_pose_error_m": "1.157"
+    },
+    "first_return": {
+      "time_s": "1559.712",
+      "state": "return",
+      "level": "12.778403079998446",
+      "reserve": "2.0361196785463727",
+      "route_home_m": "12.741728555878447",
+      "predicted_cost": "10.83046927249668",
+      "position_std": "0.0036119678546372683",
+      "true_home_m": "6.278201786882306",
+      "estimated_home_m": "6.555642754714483",
+      "exploration_done": "False",
+      "distance_m": "85.1018625600371"
+    },
+    "first_exploration_done": null,
+    "last_trace": {
+      "time_s": "1687.616",
+      "state": "dead",
+      "level": "0.0",
+      "reserve": "2.032053128105011",
+      "route_home_m": "3.175500022979352",
+      "predicted_cost": "2.6991750195324493",
+      "position_std": "0.00320531281050111",
+      "true_home_m": "2.380968725953993",
+      "estimated_home_m": "2.475732072734986",
+      "exploration_done": "False",
+      "distance_m": "99.58596978004209"
+    },
+    "physical_docking_radius_m": 0.25,
+    "physical_docking_at_end": false,
+    "actual_return_consumption": 12.778403079998446,
+    "prediction_error": 1.9479338075017658,
+    "statistics": {
+      "position_std": {
+        "min": 9.142147189319244e-09,
+        "median": 0.0030363949044983304,
+        "p95": 0.008236995001303976,
+        "max": 0.026310956945827912
+      },
+      "reserve": {
+        "min": 2.0000000914214717,
+        "median": 2.0303639490449834,
+        "p95": 2.0823699500130397,
+        "max": 2.2631095694582792
+      },
+      "level": {
+        "min": 0.0,
+        "median": 54.643827460002484,
+        "p95": 94.28339772399917,
+        "max": 99.99952
+      },
+      "error_m": {
+        "min": 0.00126,
+        "median": 1.04168,
+        "p95": 2.5591259999999973,
+        "max": 3.71924
+      }
+    },
+    "last_minute_distance_m": 6.542670420002267,
+    "longest_interval_with_under_1mm_odometry": {
+      "seconds": 13.632000000000062,
+      "start_s": 564.832,
+      "end_s": 578.464,
+      "state": "explore",
+      "displacement_odometry_m": 0.0008289600000104258
+    },
+    "execution": {
+      "exit_code": 0,
+      "wall_seconds": 619.23,
+      "command": "Webots batch fast no-rendering"
+    },
+    "label": "adaptive"
+  },
+  {
+    "manifest": {
+      "source_commit": "365676b",
+      "preset": "small",
+      "seed": 100,
+      "mode": "uncertainty",
+      "true_pose": true,
+      "base": 2,
+      "gain": 10,
+      "max_sim_time_s": 1800,
+      "numpy_seed": 100,
+      "world_sha256": "a8a957275233f4106b3e55acd93cc5fe25fb309d8851b1fe7a2c031dd1693dc4",
+      "changes": [
+        "configuration overrides in isolated copy",
+        "deterministic numpy seed",
+        "disable intermediate map rendering only; final map still saved",
+        "observational battery CSV"
+      ],
+      "purpose": "Practice seed 100 gate before wider drain calibration; not final evaluation",
+      "drain_multiplier": 1.5,
+      "drain_per_metre": 0.75,
+      "drain_per_second": 0.015,
+      "fixed_reserve": 5,
+      "source_hashes": {
+        "robot/config.py": "518f7ad5dd9518028fb76bcd8bfb6fe33596d99d7e84f459d59059837eb7227f",
+        "robot/interfaces.py": "7c76ef7c4fbad78dd3235d56d7a24601bd2c4257c8d6c9cec7d5791e15691598",
+        "robot/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/battery/battery.py": "c2b92c0d65fb6f687a06000b88c8c2ff1058175ad1cd07de342d2efcd76b8215",
+        "robot/battery/compare_reserves.py": "c729cc81fcdb12363260e43920cb8090ee72113370826cbf40dd423995801d13",
+        "robot/battery/confidence.py": "db1de2d57c6e4e2a06f0b998fd6fb77b558b6ae1f7f3ccb88298c85ea9c6cf42",
+        "robot/battery/test_battery.py": "8b04ac0d3e679f807781a1875efd20191005e92c5005950c2f0f84cdf1c3b3be",
+        "robot/battery/test_confidence.py": "3e56cc54653b762de4b09ad285091a4305249fe9997172f99b88d497e9e3c5ab",
+        "robot/battery/test_control_battery.py": "91cde9d4fd1af19a0832d2181120c57eb58541bb907a2f25ecfcd587344951a4",
+        "robot/battery/test_navigation_battery.py": "717e9f781d5dcf7e10108f4d640274fa88c8dc3dabafa65f602f60d41ef44584",
+        "robot/battery/test_particle_battery.py": "ef68d9a6cf00363d3477f4b0ff2f4264f254a0cc599eda94cea43370e3715bcb",
+        "robot/battery/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/control/controller.py": "677756045422a22e900c1e2b439fca9286c9dddcefbfff06551c0b1878745759",
+        "robot/control/odometry.py": "b732c497e0160a488ae5466685d013ffe2a50b19e89dce9e9c20437b0a29ee76",
+        "robot/control/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/planning/costmap.py": "003d8d39d6e71f0d10609f274ed761729391700c66e3b1495bc39c72a8b68a55",
+        "robot/planning/frontiers.py": "f75841b89d9b9da7f488e15e5c95da1ef526888bc263b1f04f27c0592e861a4b",
+        "robot/planning/planner.py": "a6051e5bc16b5f44e0791ecf4816ed297dc29fedaba6105725cdd4bd1574d746",
+        "robot/planning/search.py": "b9f347a1eec57078bfe36ce0d9e1d92c51d148f96c20cd947942405a65d9ae61",
+        "robot/planning/test_costmap.py": "981d9e4b24b2a48d517083d2fffba3a0d97f78af1b23de3400e5999592788ff0",
+        "robot/planning/test_frontiers.py": "dc8c25b759cb4cdd55c8ba3d76fdf9607d4c85ac43a950b82ba943b55d11dd78",
+        "robot/planning/test_planner.py": "18f700bd8cd1bba18a7a7d8252129f81a05af360de991203647d547ac85b9e19",
+        "robot/planning/test_search.py": "0f9de2a71072f822a851231dbdba4590aaa0bf86056a34f457d2707368ef44e8",
+        "robot/planning/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "robot/slam/localisation.py": "fa0673924ebda207eb7a4a8241ba0cb4a9eb4a3196066541dc81b83fa29c2a23",
+        "robot/slam/mapping.py": "1ead37d3e52efcd8d9f2928853e227fa2fe08ce16af2fa07a89c1959e6abb02d",
+        "robot/slam/plot_trajectory.py": "13317006cd0ed36fe63002b566354a1785610fcaeea8ca1539bdb090cb89ed5f",
+        "robot/slam/slam.py": "3ac8e0aeb908edb0a4f3236da29d54cfd07a1e9f948e31b9d08315b4737be306",
+        "robot/slam/test_localisation.py": "274e1142adbb2fd2d72f721b3fe15370406d9aad5ff2b624993d2a9ce92506e2",
+        "robot/slam/uncertainty.py": "a434dc7bd8f2943834634d7b601261e9704e8cae762942f99398e39f7afb1e19",
+        "robot/slam/visualization.py": "44e3efd0e365d0bcfc6dc81cc29287125674ab269b3d8bccafb54d6a4f83f2b7",
+        "robot/slam/__init__.py": "3237ee05601df0c4b876ac76af1111c3db0ac2cefb9563a0e30e2f9c02269db8",
+        "robot/worldgen/generator.py": "7512bcc05b36d2d308251225c270a5f81fb9211635f59fecfe4b51ec72afc807",
+        "robot/worldgen/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "controllers/explorer/explorer.py": "832dd4f2c4bc82d039aea3a18fea8199905cf05778460fec70030a2953ec50bc"
+      }
+    },
+    "completed": true,
+    "result": {
+      "preset": "small",
+      "seed": "100",
+      "version": "true_pose",
+      "outcome": "timeout",
+      "sim_time_s": "1800.0",
+      "distance_m": "21.17",
+      "final_level": "57.13",
+      "coverage": "",
+      "mean_pose_error_m": "3.332"
+    },
+    "first_return": null,
+    "first_exploration_done": null,
+    "last_trace": {
+      "time_s": "1800.0",
+      "state": "explore",
+      "level": "57.12664724507593",
+      "reserve": "2.000000000000005",
+      "route_home_m": "8.41409234588845",
+      "predicted_cost": "7.151978494005183",
+      "position_std": "4.965068306494543e-16",
+      "true_home_m": "6.274827627887992",
+      "estimated_home_m": "3.418205716895923",
+      "exploration_done": "False",
+      "distance_m": "21.165110340001807"
+    },
+    "physical_docking_radius_m": 0.25,
+    "physical_docking_at_end": false,
+    "actual_return_consumption": null,
+    "prediction_error": null,
+    "statistics": {
+      "position_std": {
+        "min": 4.965068306494543e-16,
+        "median": 4.965068306494543e-16,
+        "p95": 0.007415873304309379,
+        "max": 0.041128321553731625
+      },
+      "reserve": {
+        "min": 2.000000000000005,
+        "median": 2.000000000000005,
+        "p95": 2.074158733043094,
+        "max": 2.411283215537316
+      },
+      "level": {
+        "min": 57.12664724507593,
+        "median": 70.62616724506628,
+        "p95": 94.54385346399961,
+        "max": 99.99952
+      },
+      "error_m": {
+        "min": 0.00126,
+        "median": 3.7032,
+        "p95": 3.7032,
+        "max": 3.70384
+      }
+    },
+    "last_minute_distance_m": 0.0,
+    "longest_interval_with_under_1mm_odometry": {
+      "seconds": 1436.096,
+      "start_s": 363.904,
+      "end_s": 1800.0,
+      "state": "explore",
+      "displacement_odometry_m": 0.0
+    },
+    "execution": {
+      "exit_code": 0,
+      "wall_seconds": 618.22,
+      "command": "Webots batch fast no-rendering"
+    },
+    "label": "truepose"
+  }
+]

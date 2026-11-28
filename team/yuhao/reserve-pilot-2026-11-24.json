@@ -1,0 +1,57 @@
+{
+  "manifest": {
+    "source_commit": "365676b",
+    "purpose": "60-second integration diagnostic; not tuning or final evaluation",
+    "preset": "small",
+    "seed": 100,
+    "reserve_mode": "uncertainty",
+    "base": 2,
+    "gain": 10,
+    "use_true_pose": false,
+    "numpy_seed": 100,
+    "world_sha256": "a8a957275233f4106b3e55acd93cc5fe25fb309d8851b1fe7a2c031dd1693dc4",
+    "instrumentation": "Agg plotting backend with GUI pause disabled; navigation and battery code unchanged"
+  },
+  "samples": 1874,
+  "run": {
+    "preset": "small",
+    "seed": "100",
+    "version": "ours",
+    "outcome": "timeout",
+    "sim_time_s": "60.0",
+    "distance_m": "4.75",
+    "final_level": "97.03",
+    "coverage": "",
+    "mean_pose_error_m": "0.324"
+  },
+  "metrics": {
+    "pos_std_m": {
+      "min": 0.0005,
+      "median": 0.0033220000000000003,
+      "p95": 0.008098749999999998,
+      "max": 0.014397
+    },
+    "error_m": {
+      "min": 0.00126,
+      "median": 0.33744,
+      "p95": 0.5151034999999999,
+      "max": 0.54382
+    },
+    "reserve_units": {
+      "min": 2.005,
+      "median": 2.03322,
+      "p95": 2.0809875,
+      "max": 2.14397
+    },
+    "spread_error_pearson_descriptive_only": 0.36771114410836847,
+    "true_final_distance_to_charger_m": 2.4089470385419434,
+    "estimated_final_distance_to_charger_m": 2.2330720053101736
+  },
+  "limitations": [
+    "60-second diagnostic only; no return event",
+    "No final evaluation seeds used",
+    "Coverage unavailable in current RunResult",
+    "Short autocorrelated trace; correlation is descriptive, not statistical validation",
+    "No parameter selected or production configuration changed"
+  ]
+}
