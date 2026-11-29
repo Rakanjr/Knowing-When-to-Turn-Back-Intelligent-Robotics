@@ -44,12 +44,12 @@ assert out.route_home_m > math.dist((2.0, -1.0), (0.0, 0.0)) + 1.0, "goes round 
 assert out.path_to_frontier[-1][0] > 2.5, "the frontier is the door on the right"
 assert not out.exploration_done
 
-# 2. Nothing seen yet (the placeholder SLAM): not done, and no inf for the battery.
+# 2. Unseen terrain supplies no verified home route.
 blank = OccupancyMap.blank(cfg.MAP_WIDTH_M, cfg.MAP_HEIGHT_M, cfg.MAP_RESOLUTION_M)
 out = Planner().update(blank, Pose(1.0, 1.0, 0.0))
 assert not out.exploration_done, "an unexplored map is not a finished one"
 assert out.path_to_frontier == []
-assert out.path_home == [(0.0, 0.0)] and abs(out.route_home_m - math.sqrt(2)) < 1e-9
+assert out.path_home == [] and math.isinf(out.route_home_m)
 
 # 3. Robot pressed against the left wall (inside the forbidden strip): it still gets out.
 out = Planner().update(m, Pose(-0.88, -1.0, 0.0))

@@ -8,6 +8,7 @@ is used by Webots' explorer.py and by the standalone development harness.
 """
 
 import math
+from collections import deque
 
 import numpy as np
 
@@ -117,6 +118,9 @@ def pure_pursuit_target(pose: Pose, path: Path):
 
 class Controller(ControlModule):
     def __init__(self):
+        self.recovery_started = False
+        self._motion_history = deque(maxlen=cfg.STUCK_WINDOW_STEPS)
+        self._recovery_steps = 0
         self._avoiding = False
         self._avoid_direction = 1.0  # +1 is left, -1 is right.
 
@@ -131,6 +135,26 @@ class Controller(ControlModule):
         return self._avoid_direction
 
     def update(self, pose: Pose, path: Path, scan: LidarScan) -> WheelSpeeds:
+        self.recovery_started = False
+        speeds = self._follow_path(pose, path, scan)
+        forward = (speeds.left + speeds.right) * cfg.WHEEL_RADIUS_M / 2.
+        self._motion_history.append((pose.x, pose.y, forward))
+        if self._recovery_steps:
+            self._recovery_steps -= 1
+            return to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
+        if len(self._motion_history) == cfg.STUCK_WINDOW_STEPS:
+            first = self._motion_history[0]
+            progress = math.hypot(pose.x - first[0], pose.y - first[1])
+            requested = sum(item[2] for item in self._motion_history) / len(self._motion_history)
+            if progress < cfg.STUCK_DISTANCE_M and requested > cfg.STUCK_COMMAND_MPS:
+                self._avoid_direction = self._clearance_side(scan)
+                self.recovery_started = True
+                self._recovery_steps = cfg.RECOVERY_TURN_STEPS
+                self._motion_history.clear()
+                return to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
+        return speeds
+
+    def _follow_path(self, pose: Pose, path: Path, scan: LidarScan) -> WheelSpeeds:
         """Return safe wheel angular velocities for the next timestep."""
         front = closest_ahead(scan)
 
@@ -172,8 +196,9 @@ class Controller(ControlModule):
         target_distance = math.hypot(dx, dy)
         heading_error = wrap_angle(math.atan2(dy, dx) - pose.theta)
 
-        # Target behind: rotate in place until it enters the forward half-plane.
-        if abs(heading_error) > math.pi / 2.0:
+        # Align before translating on sharp turns. Pure pursuit otherwise
+        # approaches zero forward AND angular speed for a sideways target.
+        if abs(heading_error) > math.radians(cfg.PATH_ALIGN_ANGLE_DEG):
             return to_wheel_speeds(
                 0.0,
                 math.copysign(cfg.MAX_TURN_RATE, heading_error),

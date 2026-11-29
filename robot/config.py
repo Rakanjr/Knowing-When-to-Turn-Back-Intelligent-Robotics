@@ -20,8 +20,8 @@ SEED = 0
 RESERVE_MODE = "fixed"
 
 # Use the true position from Webots instead of SLAM's estimate.
-# Stays True while SLAM is being built (the proposal's fallback), so the
-# planner, battery and control can be tested without waiting for SLAM.
+# Normal exploration uses only SLAM. True pose is an explicit experiment
+# ablation for testing planner, battery and control independently of SLAM.
 # Needs `supervisor TRUE` on the robot in the world file.
 USE_TRUE_POSE = False
 
@@ -51,8 +51,9 @@ LIDAR = "LDS-01"
 
 WHEEL_RADIUS_M = 0.033
 AXLE_LENGTH_M = 0.160     # distance between the two wheels
-MAX_WHEEL_SPEED = 6.67    # rad/s (about 0.22 m/s)
-CRUISE_SPEED_MPS = 0.15   # DECIDE: normal driving speed
+SPEED_MULTIPLIER = 1.75
+MAX_WHEEL_SPEED = 6.67 * SPEED_MULTIPLIER  # simulated motor capability, rad/s
+CRUISE_SPEED_MPS = 0.15 * SPEED_MULTIPLIER
 MAX_TURN_RATE = 1.5       # rad/s
 
 # Lidar beam count, field of view and range are read from the device at
@@ -90,9 +91,9 @@ SCAN_BEAM_STEP = 4        # use every 4th lidar beam when scoring particles
 
 SAFE_DISTANCE_M = 0.25    # DECIDE: cost map keeps the path this far from walls
 WAYPOINT_REACHED_M = 0.15
-LOOKAHEAD_M = 0.30        # pure pursuit look-ahead distance
-OBSTACLE_STOP_M = 0.20    # stop and turn if something is closer than this ahead
-WANDER_TURN_M = 0.40      # draft controller turns away below this
+LOOKAHEAD_M = 0.35        # pure pursuit look-ahead distance
+OBSTACLE_STOP_M = 0.25    # stop and turn if something is closer than this ahead
+WANDER_TURN_M = 0.55      # draft controller turns away below this
 
 # Planner (Rakan)
 ROBOT_RADIUS_M = 0.11       # half the Burger's diagonal (~14 x 18 cm); paths never get closer than this to an obstacle
@@ -109,7 +110,8 @@ FRONTIER_SWITCH_M = 1.0     # DECIDE: only change target if the new one is this 
 # --------------------------------------------------------------------------
 
 BATTERY_CAPACITY = 100.0
-DRAIN_PER_METRE = 0.5
+# Conservative abstract assumption; requires speed-specific calibration.
+DRAIN_PER_METRE = 0.5 * SPEED_MULTIPLIER
 DRAIN_PER_SECOND = 0.01
 
 FIXED_RESERVE = 5.0             # baseline: always keep this much spare
@@ -131,3 +133,54 @@ PRESETS = {
 # TEST_SEEDS only, so the results aren't tuned on the test set.
 TUNING_SEEDS = list(range(100, 105))
 TEST_SEEDS = list(range(10))
+
+# Shared LiDAR extrinsics used by both scan scoring and occupancy mapping.
+LIDAR_OFFSET_X_M = -0.03
+LIDAR_OFFSET_Y_M = 0.0
+LIDAR_YAW_RAD = 0.0
+
+PATH_ALIGN_ANGLE_DEG = 60.0
+
+# Confident walls resist isolated misses; repeated contradictions allow changes.
+MAP_OCCLUSION_PROBABILITY = 0.9
+
+MAP_VIEW_INTERVAL_S = 0.5
+MAP_VIEW_MARGIN_M = 0.5
+
+# Simulation speed and conservative abstract energy model require practice-seed validation.
+WHEEL_ACCELERATION_RAD_S2 = 8.0
+MAP_CHANGE_CONFIRMATIONS = 8.0
+MAP_CHANGE_RETENTION = 0.95
+FRONTIER_REVISIT_PENALTY = 0.5
+
+STUCK_WINDOW_STEPS = 64
+STUCK_DISTANCE_M = 0.03
+STUCK_COMMAND_MPS = 0.05
+RECOVERY_TURN_STEPS = 40
+
+FRONTIER_RETRY_UPDATES = 100
+
+HOME_ROUTE_RESCAN_S = 10.0
+
+# Registration against retained observations, never a generated environment map.
+REG_BEAM_STEP = 2
+REG_MIN_POINTS = 18
+REG_ITERATIONS = 7
+REG_NEIGHBOUR_GAP_M = 0.35
+REG_MAX_PAIR_M = 0.35
+REG_TRIM_QUANTILE = 0.8
+REG_HUBER_M = 0.04
+REG_MIN_INLIER_RATIO = 0.55
+REG_MAX_RMSE_M = 0.055
+REG_MAX_SHIFT_M = 0.25
+REG_MAX_TURN_RAD = 0.25
+REG_PRIOR_POSITION_STD_M = 0.15
+REG_PRIOR_HEADING_STD_RAD = 0.1
+REG_POINT_STD_M = 0.025
+REG_KEYFRAME_DISTANCE_M = 0.45
+REG_KEYFRAME_ANGLE_RAD = 0.35
+REG_REFERENCE_FRAMES = 6
+REG_REFERENCE_RADIUS_M = 7.0
+REG_POSITION_STD_FLOOR_M = 0.015
+REG_HEADING_STD_FLOOR_RAD = 0.008
+REG_PROPOSAL_FRACTION = 0.35

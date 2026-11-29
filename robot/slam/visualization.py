@@ -11,7 +11,15 @@ from typing import Optional
 
 import numpy as np
 
+from robot import config as cfg
 from robot.interfaces import OccupancyMap, Pose
+
+
+def occupancy_display(grid):
+    """Display the planner's free/unknown/occupied classes without editing data."""
+    grid = np.asarray(grid)
+    uncertain = (grid >= cfg.OCC_FREE_MAX) & (grid <= cfg.OCC_OCCUPIED_MIN)
+    return np.ma.masked_where(uncertain, np.where(grid < cfg.OCC_FREE_MAX, 0., 1.))
 
 
 class MatplotlibMapViewer:
@@ -22,7 +30,7 @@ class MatplotlibMapViewer:
         self.pause_s = float(pause_s)
         self.plt.ion()
         self.fig, self.ax = self.plt.subplots(figsize=(9, 6))
-        self.ax.set_title(title)
+        self.ax.set_title(title + "\nWhite: observed free | Black: occupied | Grey: uncertain")
         self.ax.set_xlabel("World X (m)")
         self.ax.set_ylabel("World Y (m)")
         self.ax.set_aspect("equal", adjustable="box")
@@ -33,7 +41,7 @@ class MatplotlibMapViewer:
 
     def update(self, occ_map: OccupancyMap, pose: Optional[Pose] = None) -> None:
         grid = np.asarray(occ_map.grid, dtype=np.float32)
-        masked = np.ma.masked_where(np.isclose(grid, OccupancyMap.UNKNOWN, atol=1e-6), grid)
+        masked = occupancy_display(grid)
         cmap = self.plt.get_cmap("gray_r").copy()
         cmap.set_bad("#808080")  # unknown = grey; free = white; occupied = black
         extent = [
@@ -47,7 +55,6 @@ class MatplotlibMapViewer:
                 masked, cmap=cmap, vmin=0.0, vmax=1.0,
                 origin="lower", extent=extent, interpolation="nearest",
             )
-            self.fig.colorbar(self.image, ax=self.ax, label="Occupancy probability")
         else:
             self.image.set_data(masked)
         if pose is not None:
