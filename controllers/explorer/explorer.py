@@ -376,6 +376,7 @@ def main() -> None:
         if plan.exploration_done and battery.state == BatteryState.EXPLORE:
             battery.state = BatteryState.RETURN
         energy_route_m = route_guard.update(plan.route_home_m, moved, dt)
+        battery.set_return_path(pose, plan.path_home)
         status = battery.update(
             equivalent_wheel_travel(odom),
             dt,
