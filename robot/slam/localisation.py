@@ -115,7 +115,7 @@ class ParticleFilter:
         valid = np.isfinite(ranges) & (ranges >= scan.min_range) & (ranges <= scan.max_range)
         if not np.any(valid):
             self.last_scan_match_quality = None
-        return
+            return
 
         ranges = ranges[valid]
         angles = angles[valid]

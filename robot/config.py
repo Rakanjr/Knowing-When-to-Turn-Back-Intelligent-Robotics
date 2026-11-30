@@ -71,6 +71,7 @@ DOCK_RADIUS_M = 0.25      # DECIDE: "docked" = this close to the charger
 # --------------------------------------------------------------------------
 
 MAP_RESOLUTION_M = 0.05   # DECIDE: 5 cm cells
+MAP_BEAM_STEP = 1
 # Twice the Large office (30 x 20 m) plus a margin, centred on the charger,
 # so the map fits whichever corner of the office the charger is in.
 # DECIDE (Abdullah): if the charger is always in a known place, this can shrink.

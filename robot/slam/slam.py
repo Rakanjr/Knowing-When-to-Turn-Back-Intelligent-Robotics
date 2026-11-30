@@ -143,6 +143,11 @@ class Slam(SlamModule):
                 scan,
                 mapping_pose,
             )
+        return SlamOutput(
+            pose=self.pose,
+            map=self.map,
+            uncertainty=uncertainty,
+            )
 
     def _log_status(self, output: SlamOutput) -> None:
         """Print periodic status and append the trajectory CSV row."""
@@ -188,80 +193,65 @@ class Slam(SlamModule):
                 self.writer = None
 
     def update(
-        self,
-        odom: OdometryDelta,
-        scan: LidarScan,
-        mapping_pose: Optional[Pose] = None,
-    ) -> SlamOutput:
-        """Run one PF localisation step followed by throttled occupancy-map update.
-
-        This signature exactly matches SlamModule.update(odom, scan), so
-        controllers/explorer.py does not need to change.
-        """
+            self,
+            odom: OdometryDelta,
+            scan: LidarScan,
+            mapping_pose: Optional[Pose] = None,
+            ) -> SlamOutput:
+        "Run particle-filter localisation and update the occupancy map."""
         self.step += 1
         self.sim_time_s += self.dt
         self.distance += abs(float(odom.forward))
-
-        # 1. 每一步都执行粒子滤波定位，保证高频位姿跟踪精度
+        
+        # 1. Run particle-filter localisation.
         self.last_localiser_pose, self.last_localiser_uncertainty = (
             self.localiser.update(odom, scan, self.map)
-        )
+            )
+        # Get scan matching quality.
+        scan_match_quality = getattr(
+            self.localiser,
+            "last_scan_match_quality",
+            None,
+            )
 
-        # 2. 建图降频：第 1 步必建图，之后每 3 步（约 0.1s）建图一次；其余步仅更新位姿与不确定度
-        map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
+        # 2. Update the map at the configured interval.
+        map_interval = max(
+            1,
+            int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)),
+            )
+
         if self.step == 1 or self.step % map_interval == 0:
+
             output = self.update_with_particles(
                 self.localiser.particles,
                 self.localiser.weights,
                 scan,
+                scan_match_quality=scan_match_quality,
+                mapping_pose=mapping_pose,
             )
+
         else:
-            self.pose, uncertainty, self.last_covariance = summarise_particles(
-                self.localiser.particles, self.localiser.weights
+
+            self.pose, uncertainty, self.last_covariance = (
+                summarise_particles(
+                    self.localiser.particles,
+                    self.localiser.weights,
+                    scan_match_quality=scan_match_quality,
+                )
             )
+
             output = SlamOutput(
                 pose=self.pose,
                 map=self.map,
                 uncertainty=uncertainty,
             )
 
+        # 3. Log status.
         self._log_status(output)
+
         return output
 
-    def update(self, odom: OdometryDelta, scan: LidarScan) -> SlamOutput:
-        """Run one PF localisation step followed by one occupancy-map update.
-
-        This signature exactly matches SlamModule.update(odom, scan), so
-        controllers/explorer.py does not need to change.
-        """
-        self.step += 1
-        self.sim_time_s += self.dt
-        self.distance += abs(float(odom.forward))
-
-        # Bhavan's real API takes the previous occupancy map as the third
-        # argument and returns (Pose, Uncertainty), NOT (particles, weights).
-        # The current particle cloud and weights are exposed as attributes on
-        # the ParticleFilter instance and are consumed immediately below.
-        self.last_localiser_pose, self.last_localiser_uncertainty = (
-            self.localiser.update(odom, scan, self.map)
-        )
-
-        # Crucial integration: pose statistics and map evidence are both
-        # computed from the same post-update/post-resampling particle cloud.
-        output = self.update_with_particles(
-            self.localiser.particles,
-            self.localiser.weights,
-            scan,
-            scan_match_quality=getattr(
-                self.localiser,
-                "last_scan_match_quality",
-                None,
-            ),
-            mapping_pose=mapping_pose,
-        )
-
-        self._log_status(output)
-        return output
+    
 
     def close(self) -> None:
         """Flush and close the optional trajectory log file."""
