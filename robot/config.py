@@ -111,7 +111,7 @@ FRONTIER_SWITCH_M = 1.0     # DECIDE: only change target if the new one is this 
 
 BATTERY_CAPACITY = 100.0
 # Conservative abstract assumption; requires speed-specific calibration.
-DRAIN_PER_METRE = 0.5 * SPEED_MULTIPLIER
+DRAIN_PER_METRE = 0.875  # plain number: the battery test tool can't read a formula
 DRAIN_PER_SECOND = 0.01
 
 FIXED_RESERVE = 5.0             # baseline: always keep this much spare

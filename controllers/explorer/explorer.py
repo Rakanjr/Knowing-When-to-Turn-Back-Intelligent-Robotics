@@ -226,14 +226,12 @@ def main() -> None:
     if not args.no_map_view:
         map_viewer = (PairedMapViewer(comparison) if comparison is not None
                       else MatplotlibMapViewer(title="SLAM Occupancy Grid", pause_s=0.001))
-        if comparison is None:
+        if comparison is None and hasattr(map_viewer, "ax"):
             map_trail, = map_viewer.ax.plot([], [], color="#d69c00", lw=1,
                                              label="Visited trail")
             map_viewer.ax.legend(loc="upper right")
     reference_mapper = comparison.reference if comparison else None
-    if cfg.USE_TRUE_POSE and reference_mapper is None:
-        from robot.slam.mapping import OccupancyGridMapper
-        reference_mapper = OccupancyGridMapper()
+
 
     planner = Planner()
     battery = Battery()
@@ -272,7 +270,10 @@ def main() -> None:
         
 
         # 3. SLAM
-        estimate = slam.update(odom, scan)
+        # The true pose is only logged, unless this is a true-pose run.
+        true_pose = read_true_pose(self_node) if self_node is not None else None
+        estimate = slam.update(odom, scan,
+                               mapping_pose=true_pose if cfg.USE_TRUE_POSE else None)
 
         if map_viewer is not None and t >= next_view:
             if map_trail is not None:
@@ -290,8 +291,7 @@ def main() -> None:
             next_view = t + cfg.MAP_VIEW_INTERVAL_S
 
         
-        true_pose = (read_true_pose(self_node)
-                     if args.compare_maps or cfg.USE_TRUE_POSE else None)
+    
 
         if step == 1 and true_pose is not None:
             np.savez(ROOT / "results" / f"first_scan_{run_id}.npz",
@@ -301,7 +301,6 @@ def main() -> None:
         map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
         if reference_mapper is not None and (step == 1 or step % map_interval == 0):
             reference_mapper.update(scan, true_pose)
-        navigation_map = reference_mapper.map if cfg.USE_TRUE_POSE else estimate.map
 
         # Use a map and navigation pose expressed in the same frame.
         pose = true_pose if cfg.USE_TRUE_POSE else estimate.pose
@@ -322,7 +321,7 @@ def main() -> None:
 
         # 4. Planner
         if plan is None or step % cfg.PLAN_EVERY_STEPS == 0:
-            plan = planner.update(navigation_map, pose)
+            plan = planner.update(estimate.map, pose)
 
         # 5. Battery
         moved = abs(odom.forward)
@@ -396,7 +395,7 @@ def main() -> None:
 
         if status.state in (BatteryState.DOCKED, BatteryState.DEAD):
             speeds = WheelSpeeds(0.0, 0.0)
-        elif not slam.tracking_ok or route_guard.waiting or (status.state == BatteryState.RETURN and not path):
+        elif (not slam.tracking_ok and not cfg.USE_TRUE_POSE) or route_guard.waiting or (status.state == BatteryState.RETURN and not path):
             from robot.control.controller import to_wheel_speeds
             speeds = to_wheel_speeds(0., cfg.MAX_TURN_RATE)
         else:

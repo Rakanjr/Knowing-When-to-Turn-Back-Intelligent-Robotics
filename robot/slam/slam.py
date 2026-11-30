@@ -165,7 +165,8 @@ class Slam(SlamModule):
                 print(f"[SLAM][WARNING] Could not write trajectory row: {exc}")
                 self.writer = None
 
-    def update(self, odom: OdometryDelta, scan: LidarScan) -> SlamOutput:
+    def update(self, odom: OdometryDelta, scan: LidarScan,
+            mapping_pose: Optional[Pose] = None) -> SlamOutput:
         """Run one PF localisation step followed by throttled occupancy-map update.
 
         This signature exactly matches SlamModule.update(odom, scan), so
@@ -188,7 +189,11 @@ class Slam(SlamModule):
                 self.localiser.observe_alignment(alignment.pose, alignment.covariance)
                 # One registered pose per scan: integrating alternative particle
                 # poses into a shared map paints multiple copies of the same wall.
-                self.map = self.mapper.update(scan, alignment.pose)
+                if mapping_pose is None:
+                    self.map = self.mapper.update(scan, alignment.pose)
+            # True-pose runs build the map from the true position instead.
+            if mapping_pose is not None:
+                self.map = self.mapper.update(scan, mapping_pose)
         self.pose, uncertainty, self.last_covariance = summarise_particles(
             self.localiser.particles, self.localiser.weights)
         self.last_localiser_pose = self.pose
