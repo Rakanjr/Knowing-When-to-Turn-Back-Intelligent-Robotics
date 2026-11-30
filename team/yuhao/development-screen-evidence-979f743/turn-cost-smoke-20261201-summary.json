@@ -1,0 +1,16 @@
+[
+  {
+    "job": "small-100-fixed",
+    "status": "completed",
+    "outcome": "docked",
+    "classification": "false_docking",
+    "first_return_s": 341.472,
+    "final_charge": 23.4,
+    "true_home_m": 0.25054001940764786,
+    "coverage": null,
+    "return_phase_consumption": 13.365711025000024,
+    "return_trigger": "exploration_done",
+    "predicted_return_cost": 3.1102408820383984,
+    "reserve_at_return": 5.0
+  }
+]

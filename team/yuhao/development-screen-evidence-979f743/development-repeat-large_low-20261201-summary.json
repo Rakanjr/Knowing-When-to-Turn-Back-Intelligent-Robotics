@@ -1,0 +1,30 @@
+[
+  {
+    "job": "large_low-100-fixed",
+    "status": "completed",
+    "outcome": "docked",
+    "classification": "false_docking",
+    "first_return_s": 225.632,
+    "final_charge": 4.63,
+    "true_home_m": 0.4519799539104959,
+    "coverage": null,
+    "return_phase_consumption": 12.428140840000037,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": 12.113007613163642,
+    "reserve_at_return": 5.0
+  },
+  {
+    "job": "large_low-100-adaptive",
+    "status": "completed",
+    "outcome": "dead",
+    "classification": "depleted_during_return",
+    "first_return_s": 236.192,
+    "final_charge": 0.0,
+    "true_home_m": 0.508698547075998,
+    "coverage": null,
+    "return_phase_consumption": 15.571490692499648,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": 13.470550089734559,
+    "reserve_at_return": 2.117867286165494
+  }
+]

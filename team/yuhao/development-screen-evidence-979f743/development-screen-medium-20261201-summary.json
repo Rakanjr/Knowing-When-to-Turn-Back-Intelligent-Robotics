@@ -1,0 +1,44 @@
+[
+  {
+    "job": "medium-100-fixed",
+    "status": "completed",
+    "outcome": "dead",
+    "classification": "depleted_during_return",
+    "first_return_s": 450.81600000000003,
+    "final_charge": 0.0,
+    "true_home_m": 9.392092555832583,
+    "coverage": null,
+    "return_phase_consumption": 16.859501280002462,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": 11.861267922784993,
+    "reserve_at_return": 5.0
+  },
+  {
+    "job": "medium-100-adaptive",
+    "status": "completed",
+    "outcome": "dead",
+    "classification": "depleted_during_return",
+    "first_return_s": 475.456,
+    "final_charge": 0.0,
+    "true_home_m": 9.392092555832583,
+    "coverage": null,
+    "return_phase_consumption": 14.029077530002592,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": 11.801137684693845,
+    "reserve_at_return": 2.2411790910176563
+  },
+  {
+    "job": "medium-100-truepose",
+    "status": "completed",
+    "outcome": "docked",
+    "classification": "verified_docked",
+    "first_return_s": 401.28000000000003,
+    "final_charge": 1.57,
+    "true_home_m": 0.2442830255471231,
+    "coverage": null,
+    "return_phase_consumption": 18.612658832500163,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": 17.498749345781803,
+    "reserve_at_return": 2.6875410396524875
+  }
+]

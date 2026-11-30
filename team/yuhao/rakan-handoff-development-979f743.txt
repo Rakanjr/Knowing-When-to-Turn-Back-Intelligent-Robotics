@@ -1,0 +1,9 @@
+Hi Rakan, I tested development 979f743 on practice seed 100 across all four presets and all three modes (12 runs), plus repeated the large_low fixed/adaptive pair. The fixed-reserve override is implemented; true pose keeps the same adaptive settings. No seeds 0-9 were used.
+
+Small: all three verified dockings. Medium: fixed and adaptive both deplete 9.39 m from home after continuous tracking failure; true pose docks. Large: fixed and adaptive both trigger RETURN on a missing home route with about 37.67 charge, then deplete 7.30 m from home; true pose docks. Large_low: fixed reports docking but is actually 0.452 m away (counted as failure); adaptive depletes 0.509 m away; true pose docks. The repeated fixed/adaptive pair reproduces these failures.
+
+I have prepared the remaining 48 seed-101-104 jobs but held them because these systematic faults need fixing before final calibration. Could the SLAM/control/planning owners check these cases and confirm when the integrated version and uncertainty definition are frozen?
+
+PR #13 adds a common path-turn energy estimate for both policies, with 46 passing battery tests. The separate runtime smoke completed without a crash but was classified false_docking at 0.25054 m, so I am not claiming the turn estimate fixes localisation or docking. Please review the PR before we freeze parameters: https://github.com/Rakanjr/Knowing-When-to-Turn-Back-Intelligent-Robotics/pull/13
+
+Tooling and evidence are on battery/tuning-20261124 under team/yuhao/development-screen-evidence-979f743/. All reported outcomes are practice diagnostics, not final report results. README and production reserve defaults are unchanged.

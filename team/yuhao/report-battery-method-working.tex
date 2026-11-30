@@ -1,30 +1,27 @@
-% Working draft for Rakan snapshot f8a2269, reviewed 30 November 2026.
-% Shared branch integration and calibration remain pending.
-% Do not paste into the submitted report until the reserve definition and
-% shared drain settings are frozen. No experimental result is claimed here.
-% The optional scan-match contribution is intentionally left unresolved.
+% Working method draft: development 979f743 plus proposed PR #13.
+% The turn-cost change is NOT merged. Review against the final integrated code.
+% Reserve values are NOT calibrated. No practice outcome belongs in the final
+% Results section; use only the team's frozen final runs on seeds 0--9.
 
-We model remaining battery charge in abstract units. At each simulation step,
-charge is reduced by a distance-dependent term and a time-dependent term:
-\(B_{t+1}=\max(0,B_t-a\Delta s-b\Delta t)\), where \(\Delta s\) is the
-mean absolute wheel travel, computed as
-\(\max(|\Delta d|,w|\Delta\theta|/2)\), with axle width \(w\).
-This includes in-place turns; the time term also accounts for waiting. The same coefficients are used to
-estimate return expenditure, \(\hat E_{\mathrm{home}}=aL+bL/v\), where
-\(L\) is the planner's reported return distance and \(v\) is the assumed
-cruising speed. Turns, delays and route changes can make this estimate optimistic.
+Battery charge is represented in abstract units. Each step applies
+\(B_{t+1}=\max(0,B_t-a\Delta s-b\Delta t)\), where \(\Delta s\) is mean
+absolute wheel travel, including in-place turns. For differential drive,
+\(\Delta s=\max(|\Delta d|,w|\Delta\theta|/2)\), with axle width \(w\).
 
-After updating charge, the robot switches from exploration to return when
-\(B_{t+1}\leq\hat E_{\mathrm{home}}+R\). The fixed baseline uses a constant
-reserve. The particle-spread candidate uses
-\(R=R_0+k\sigma_{\mathrm{position}}\), with spread measured in metres.
-Its assumption is that greater localisation uncertainty warrants more spare
-charge; particle spread is not a calibrated error bound or return-success
-probability. Once triggered, return remains active even if uncertainty falls.
-The implementation declares docking within a configured charger radius, while
-evaluation must separately verify physical arrival using ground truth.
-Reserve calibration is restricted to practice seeds, with final settings
-frozen before evaluation seeds are used.
+The proposed return estimate is
+\(\hat E_h=a(L+w\Theta/2)+b(L/v+\Theta/\omega)\), where \(L\) is the
+estimated home-route length, \(\Theta\) sums the initial heading adjustment
+and remaining path turns, and \(v,\omega\) are nominal speeds. Angular speed
+respects the motor limit. Reached leading waypoints are ignored. This
+stop-and-turn approximation may overestimate rounded corners and underestimate
+avoidance, recovery or slow manoeuvres; it is not a guaranteed energy bound.
 
-% Pending: replace the candidate reserve description if the team adopts the
-% scan-match term; insert agreed coefficients and calibration details.
+Both policies use this same estimate. After charge depletion is applied,
+return starts when \(B_{t+1}\leq\hat E_h+R\). The baseline uses fixed reserve
+\(R_f\); the adaptive policy uses \(R_0+k\sigma_p\), with position spread in
+metres. Greater spread is assumed to warrant more spare charge, but is not a
+calibrated error probability. Return remains active once triggered. Exploration
+completion also requests return. Success is verified using true charger
+distance, separately from the estimated-pose docking event. Both policies are
+calibrated on identical practice offices and seeds, using comparable search
+budgets and the same selection rule before final evaluation.

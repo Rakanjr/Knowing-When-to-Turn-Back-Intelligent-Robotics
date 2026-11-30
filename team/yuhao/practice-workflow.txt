@@ -1,3 +1,36 @@
+Reserve-test update - after development 979f743
+
+Use --fixed-reserve for the baseline and --base/--gain for the adaptive
+method. All three modes receive the same override record; each policy reads
+only its own reserve settings. True pose uses the adaptive base and gain.
+Example complete practice preparation (60 jobs, no simulation starts):
+python -B -m robot.battery.practice_batch prepare --ref origin/development --batch results/new-practice-folder --presets small medium large large_low --seeds 100 101 102 103 104 --fixed-reserve 5 --base 2 --gain 10 --drain-scale 1.0
+
+Use a NEW batch folder for every repeat, preserving identical source/settings
+and seeds when estimating run-to-run variation. Never overwrite old evidence.
+For the initial fault screen, run seed 100 in all four presets first. Keep
+seeds 101-104 pending if a systematic tracking or docking fault is found;
+report that limitation rather than calling the screen completed calibration.
+After fixes and shared energy/uncertainty definitions are frozen, rerun the
+full practice set before selecting final reserve settings.
+
+Predeclare the same selection rule for both policies: maximize the fraction
+of all scheduled runs that physically dock (verified_docked only), then mean
+mapped-free-space coverage using the same team evaluator, then mean residual
+charge among verified dockings as a safety tie-break. Do not substitute zero
+for missing metrics; without coverage, coverage-based tie-breaking is blocked.
+Use the same offices, seeds, repetitions and number of candidate settings for
+both policies. Candidate ranges must be chosen after the integrated uncertainty
+scale is settled. Do not use failure-case final charge as a success metric.
+Keep true-pose as a reference with the selected adaptive values, not an extra
+independently tuned policy. Never use evaluation seeds 0-9 in this search.
+
+Turn-cost correction is proposed separately in battery/return-turn-cost-20261201.
+Current development-screen batches use UNMODIFIED development 979f743 and
+therefore still use the old return-cost prediction. The separate turn-cost
+smoke batch uses its own explicit candidate commit. Do not pool these results.
+README remains unchanged pending review of exact proposed text.
+
 Update - 30 November 2026
 The tool now supports the separate true-pose mapper in Rakan/Jidnyesh's
 controller, computed speed-scaled config values, equivalent wheel travel, and

@@ -43,6 +43,12 @@ class PracticeChecks(unittest.TestCase):
                 validate(seeds, ['small'], 1.5, 2, 10)
         validate(list(range(100, 105)), ['small', 'large_low'], 1.5, 2, 10)
 
+    def test_fixed_reserve_validation(self):
+        for value in (-1., math.nan, math.inf):
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate([100], ['small'], 1., 2., 10., value)
+        validate([100], ['small'], 1., 2., 10., 0.)
+
     def test_rejects_invalid_numeric_settings(self):
         for scale, base, gain in ((0, 2, 10), (math.inf, 2, 10), (1.5, math.nan, 10), (1.5, 2, -1)):
             with self.subTest(scale=scale, base=base, gain=gain), self.assertRaises(ValueError):

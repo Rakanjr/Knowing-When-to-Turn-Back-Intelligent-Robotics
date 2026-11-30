@@ -32,14 +32,14 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def validate(seeds, presets, scale, base, gain):
+def validate(seeds, presets, scale, base, gain, fixed_reserve=None):
     if not seeds or len(set(seeds)) != len(seeds) or any(s not in range(100, 105) for s in seeds):
         raise ValueError('Only unique practice seeds 100-104 are allowed; never seeds 0-9.')
     if not presets or any(p not in ('small', 'medium', 'large', 'large_low') for p in presets):
         raise ValueError('Unknown practice preset')
     if not math.isfinite(scale) or scale <= 0:
         raise ValueError('Drain multiplier must be finite and positive')
-    if any(x is not None and (not math.isfinite(x) or x < 0) for x in (base, gain)):
+    if any(x is not None and (not math.isfinite(x) or x < 0) for x in (base, gain, fixed_reserve)):
         raise ValueError('Reserve candidates must be finite and non-negative')
 
 
@@ -107,7 +107,7 @@ def constants(root):
 
 
 def prepare(args):
-    validate(args.seeds, args.presets, args.drain_scale, args.base, args.gain)
+    validate(args.seeds, args.presets, args.drain_scale, args.base, args.gain, args.fixed_reserve)
     output = args.batch.resolve()
     if output.exists():
         raise ValueError('Batch directory already exists; refusing to overwrite evidence')
@@ -150,6 +150,8 @@ def prepare(args):
                     QUIT_WHEN_DONE=True, RESULTS_FILE='results/runs.csv',
                     DRAIN_PER_METRE=cfg['DRAIN_PER_METRE'] * args.drain_scale,
                     DRAIN_PER_SECOND=cfg['DRAIN_PER_SECOND'] * args.drain_scale)
+                if args.fixed_reserve is not None:
+                    overrides['FIXED_RESERVE'] = args.fixed_reserve
                 if args.base is not None:
                     overrides['UNCERTAINTY_BASE_RESERVE'] = args.base
                 if args.gain is not None:
@@ -290,6 +292,7 @@ def main():
     p.add_argument('--presets', nargs='+', default=['small'])
     p.add_argument('--modes', nargs='+', choices=MODES, default=list(MODES))
     p.add_argument('--drain-scale', type=float, default=1.0)
+    p.add_argument('--fixed-reserve', type=float, help='Baseline reserve override; independent of adaptive base/gain.')
     p.add_argument('--base', type=float)
     p.add_argument('--gain', type=float)
     for action in ('check', 'summarize', 'run'):

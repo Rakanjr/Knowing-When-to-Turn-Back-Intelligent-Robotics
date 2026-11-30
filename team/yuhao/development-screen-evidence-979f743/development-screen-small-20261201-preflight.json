@@ -1,0 +1,14 @@
+{
+  "source_commit": "979f7433e03a8fb32f3a435aab7b8d000fd2390a",
+  "structural_failures": [],
+  "runtime": {
+    "passed": [
+      "reserve monotonicity, missing-quality fallback and fixed independence",
+      "three ordinary SLAM updates",
+      "true-pose argument reaches map construction"
+    ],
+    "failures": [],
+    "scan_quality_field": false
+  },
+  "ready": true
+}

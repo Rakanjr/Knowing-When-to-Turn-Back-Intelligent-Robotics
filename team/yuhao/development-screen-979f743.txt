@@ -1,0 +1,65 @@
+Development fault screen and reserve tooling
+
+Source: development 979f7433e03a8fb32f3a435aab7b8d000fd2390a.
+Practice seed 100 only; four presets, three modes = 12 completed primary runs.
+Two additional large_low repetitions (fixed and adaptive) also completed.
+All 14 processes exit 0; no wall-time limit was reached. Parameters remain
+fixed=5, adaptive base=2/gain=10, speed=.2625, drain=.875/m and .01/s.
+Only verified_docked is success. No evaluation seeds 0-9 were used.
+
+Primary outcomes (physical charger distance in metres):
+small: fixed verified .248461; adaptive verified .248461; true pose verified .245362.
+medium: fixed depleted 9.392093; adaptive depleted 9.392093; true pose verified .244283.
+large: fixed depleted 7.304541; adaptive depleted 7.304541; true pose verified .248644.
+large_low: fixed FALSE docking .451980; adaptive depleted .508699; true pose verified .247006.
+Both large_low repeats reproduce their original result, time and remaining
+charge. This limited repeat does not establish universal determinism.
+
+Medium: continuous tracking rejection begins at 354.848 s. Fixed returns at
+450.816 s; adaptive at 475.456 s; both deplete at 597.600 s. Tracking failure
+precedes either battery threshold. Large: both return at 321.376 s with about
+37.67 charge and an infinite guarded home distance, then deplete at 640.960 s.
+This is not simply evidence that the chosen reserve is too small.
+Small: exploration completion triggers RETURN, so this case does not identify
+the best reserve parameters. True-pose successes are references, not proof
+that normal localisation is reliable or that adaptive reserve is superior.
+
+Coverage was computed OFFLINE using the exact snapshot's existing
+team/jidnyesh/map_comparison.py:map_metrics, after checking grid shape,
+resolution, origins and occupancy thresholds against each saved map/truth.
+Original RunResult.coverage remains null. Separate offline metrics and input
+hashes are in run-records.json; generated truth was never supplied to normal
+navigation. These practice numbers must not enter final Results as test data.
+
+Tool changes
+--fixed-reserve now overrides the baseline, independently of --base/--gain.
+Non-default overrides 7 / 3 / 12 were verified for all three modes without
+running that candidate. 52 local battery/tool tests passed. Separate batch
+folders preserve repeat provenance. Equal practice sets, candidate budgets,
+repetition budgets and one selection rule are required for both policies.
+Rule proposed before search: verified-docking rate, then mean mapped free-space
+coverage, then mean remaining charge among verified dockings. Missing metrics
+are never zero. Final candidate ranges await the settled uncertainty scale.
+
+Turn-cost proposal
+PR #13, branch battery/return-turn-cost-20261201, commit 79af698, based on
+979f743. It adds planned heading changes to return wheel travel and nominal
+elapsed time for BOTH policies. It changes one shared controller call and
+battery-owned code/tests; Battery.update signature and shared constants stay
+unchanged. 46 tests pass, including eight new hand-calculated turn tests.
+This is a stop-and-turn approximation, not a bound on recovery/avoidance cost.
+Separate Webots smoke: exit 0; reported dock 470.08 s; charge 23.40; true
+distance .250540 m, therefore FALSE docking under the strict .25 m threshold.
+This is runtime validation only. It is not pooled with development runs and
+is not evidence that the proposal improves outcomes. PR remains draft and
+unmerged; review is needed before freezing calibration.
+
+Remaining work
+48 jobs for seeds 101-104 are prepared but NOT run. This is a seed-100 fault
+screen, NOT completed 100-104 calibration. Report upstream faults, agree and
+merge the shared energy/uncertainty changes, freeze the experimental version,
+then prepare fresh batches for all four presets and seeds 100-104. Select
+fixed and adaptive values fairly and pass frozen settings to Abdullah for
+final seeds 0-9. No final reserve values have been selected.
+README is unchanged. Only Yuhao's battery tooling and personal records change
+on the tooling branch; shared integration is isolated in PR #13.

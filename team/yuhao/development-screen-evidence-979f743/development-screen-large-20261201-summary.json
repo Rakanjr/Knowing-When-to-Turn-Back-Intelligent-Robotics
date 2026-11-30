@@ -1,0 +1,44 @@
+[
+  {
+    "job": "large-100-fixed",
+    "status": "completed",
+    "outcome": "dead",
+    "classification": "depleted_during_return",
+    "first_return_s": 321.37600000000003,
+    "final_charge": 0.0,
+    "true_home_m": 7.304541468682928,
+    "coverage": null,
+    "return_phase_consumption": 37.669808652501096,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": null,
+    "reserve_at_return": 5.0
+  },
+  {
+    "job": "large-100-adaptive",
+    "status": "completed",
+    "outcome": "dead",
+    "classification": "depleted_during_return",
+    "first_return_s": 321.37600000000003,
+    "final_charge": 0.0,
+    "true_home_m": 7.304541468682928,
+    "coverage": null,
+    "return_phase_consumption": 37.669808652501096,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": null,
+    "reserve_at_return": 2.155768409695846
+  },
+  {
+    "job": "large-100-truepose",
+    "status": "completed",
+    "outcome": "docked",
+    "classification": "verified_docked",
+    "first_return_s": 389.152,
+    "final_charge": 1.9,
+    "true_home_m": 0.24864407337265187,
+    "coverage": null,
+    "return_phase_consumption": 18.105759099999997,
+    "return_trigger": "energy_or_missing_route",
+    "predicted_return_cost": 17.938565912997174,
+    "reserve_at_return": 2.1252589919947047
+  }
+]
