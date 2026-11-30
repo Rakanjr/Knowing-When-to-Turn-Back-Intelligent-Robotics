@@ -75,6 +75,7 @@ class OccupancyGridMapper:
             centre_y=cfg.CHARGER_Y,
         )
         self.log_odds = np.zeros(self.map.shape, dtype=np.float32)
+        self.pending_clear = np.zeros(self.map.shape, dtype=np.float32)
         # The config.py constants are added through the shared-file PR patch.
         # getattr fallbacks keep this module runnable against the uploaded
         # repository snapshot before that PR is merged.
@@ -268,6 +269,39 @@ class OccupancyGridMapper:
         pts_x = lidar_x + cos_w[:, None] * sample_dists
         pts_y = lidar_y + sin_w[:, None] * sample_dists
 
+        # A confident existing obstacle occludes cells
+        # behind it. Glancing/no-return beams must not carve through that wall.
+        ray_cols = np.floor((pts_x - self._x_min) / self._resolution).astype(np.intp)
+        ray_rows = np.floor((pts_y - self._y_min) / self._resolution).astype(np.intp)
+        inside = ((ray_rows >= 0) & (ray_rows < self._rows)
+                  & (ray_cols >= 0) & (ray_cols < self._cols))
+        obstacle = (self.map.grid[np.clip(ray_rows, 0, self._rows - 1),
+                                  np.clip(ray_cols, 0, self._cols - 1)]
+                    >= cfg.MAP_OCCLUSION_PROBABILITY) & inside & free_mask
+        # Count consistent contradictory scans once per particle/cell, not
+        # once per beam. A moved object can eventually be cleared.
+        # Only the first obstacle is visible along a ray. Occluded walls
+        # behind it must not accumulate evidence that they have moved.
+        first_obstacle = obstacle & (np.cumsum(obstacle, axis=1) == 1)
+        # A no-return ray is also a common wall dropout. Require an actual
+        # farther return before treating a confident obstacle as removed.
+        first_obstacle &= is_hit[:, None]
+        conflict_rows = ray_rows[first_obstacle]
+        conflict_cols = ray_cols[first_obstacle]
+        conflicts = np.unique(conflict_rows * self._cols + conflict_cols)
+        pending = self.pending_clear.ravel()
+        pending[conflicts] += evidence_weight
+        released = conflicts[pending[conflicts] >= cfg.MAP_CHANGE_CONFIRMATIONS]
+        self.log_odds.ravel()[released] = 0.
+        self.map.grid.ravel()[released] = 0.5
+        pending[released] = 0.
+        obstacle &= (self.map.grid[np.clip(ray_rows, 0, self._rows - 1),
+                                   np.clip(ray_cols, 0, self._cols - 1)]
+                     >= cfg.MAP_OCCLUSION_PROBABILITY)
+        occluded = np.maximum.accumulate(obstacle, axis=1)
+        free_mask &= ~occluded
+        is_hit &= ~np.any(obstacle, axis=1)
+
         f_cols = np.floor((pts_x[free_mask] - self._x_min) / self._resolution).astype(np.intp)
         f_rows = np.floor((pts_y[free_mask] - self._y_min) / self._resolution).astype(np.intp)
 
@@ -305,11 +339,12 @@ class OccupancyGridMapper:
                 uh_rows = unique_h // self._cols
                 uh_cols = unique_h % self._cols
                 self._add_evidence(uh_rows, uh_cols, self.l_occupied * evidence_weight)
+                self.pending_clear[uh_rows, uh_cols] = 0.
 
     def update(self, scan: LidarScan, pose: Pose) -> OccupancyMap:
         """Update the map using one deterministic pose (weight 1.0)."""
+        self.pending_clear *= cfg.MAP_CHANGE_RETENTION
         self._integrate_scan(scan, pose, evidence_weight=1.0)
-        self._refresh_probability_grid()
         return self.map
 
     def update_with_particles(
@@ -342,12 +377,12 @@ class OccupancyGridMapper:
             w = w[top_idx]
             w = w / np.sum(w)
 
+        self.pending_clear *= cfg.MAP_CHANGE_RETENTION
         for particle, weight in zip(p, w):
             if weight > 0.0:
                 pose = Pose(float(particle[0]), float(particle[1]), float(particle[2]))
                 self._integrate_scan(scan, pose, float(weight))
 
-        self._refresh_probability_grid()
         return self.map
 
     def _refresh_probability_grid(self) -> None:
@@ -361,6 +396,7 @@ class OccupancyGridMapper:
     def reset(self) -> None:
         """Reset all cells to unknown without changing map geometry."""
         self.log_odds.fill(0.0)
+        self.pending_clear.fill(0.0)
         self.map.grid.fill(OccupancyMap.UNKNOWN)
 
     def save(self, filename: str = "occupancy_map.npz") -> None:
