@@ -88,6 +88,22 @@ assert out.exploration_done, "finishes instead of waiting at the patch"
 assert len(set(targets)) == len(targets), "never sent back to a target it already reached"
 print(f"stuck patch: {len(targets)} targets visited, then done")
 
+# 7. The only frontier left can't be reached: finished, instead of wandering.
+sealed = room(right_door=False)
+ur0, uc0 = sealed.world_to_cell(4.0, -1.0)
+ur1, uc1 = sealed.world_to_cell(5.0, 1.0)
+sealed.grid[ur0:ur1, uc0:uc1] = 0.0          # free floor outside the closed room
+out = Planner().update(sealed, Pose(0.0, 0.0, 0.0))
+assert out.exploration_done, "an unreachable frontier doesn't keep exploration going"
+
+# 8. The only frontier is skipped for now: not finished, and tried again later.
+p = Planner()
+p.deferred = [((2.95, y / 10), 5) for y in range(-5, 6)]   # skip the whole door until update 5
+out = p.update(room(), Pose(0.0, 0.0, 0.0))
+assert out.path_to_frontier == [] and not out.exploration_done, "a skipped door is not finished"
+p.updates = 5
+assert p.update(room(), Pose(0.0, 0.0, 0.0)).path_to_frontier, "tries the door again"
+
 print("all planner checks passed")
 
 # Plot case 1: the planner's waypoints (dots) on the map.

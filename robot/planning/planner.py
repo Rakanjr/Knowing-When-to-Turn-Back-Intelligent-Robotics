@@ -77,7 +77,7 @@ class Planner(PlannerModule):
         goals = {cell for f in find_frontiers(cmap) for cell in f
                  if all(math.dist(cmap.cell_to_world(*cell), v) > cfg.MIN_FRONTIER_SIZE_M
                         for v in self.visited)}
-        self.pending_goals = bool(goals)
+        all_goals = goals
         goals = {cell for cell in goals
                  if all(math.dist(cmap.cell_to_world(*cell), point) > cfg.MIN_FRONTIER_SIZE_M
                         for point, _ in self.deferred)}
@@ -95,6 +95,8 @@ class Planner(PlannerModule):
             revisited[r0:r1, c0:c1] |= (rr - r) ** 2 + (cc - c) ** 2 <= radius ** 2
         cost[revisited] += cfg.FRONTIER_REVISIT_PENALTY
         cells, cost_new = search(cmap, cost, start, goals)  # nearest frontier
+         # Not finished while a frontier can be reached, even one skipped for now.
+        self.pending_goals = bool(cells or search(cmap, cost, start, all_goals)[0])
         if not cells:
             self.target = None
             return []
