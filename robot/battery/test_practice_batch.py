@@ -55,6 +55,36 @@ class PracticeChecks(unittest.TestCase):
         self.assertEqual(calls.count('_practice_trace.record'), 1)
         self.assertEqual(calls.count('_practice_trace.finish'), 1)
 
+    def test_guarded_route_and_turn_energy_reach_trace(self):
+        source = CONTROLLER.replace('moved, dt, plan.route_home_m', 'equivalent_wheel_travel(odom), dt, energy_route_m')
+        transformed = ast.parse(instrument(source))
+        record = next(n for n in ast.walk(transformed) if isinstance(n, ast.Call)
+                      and ast.unparse(n.func) == '_practice_trace.record')
+        self.assertEqual(ast.unparse(record.args[6]), 'equivalent_wheel_travel(odom)')
+        self.assertEqual(ast.unparse(record.keywords[0].value), 'energy_route_m')
+
+    def test_computed_config_preserves_speed_scaled_drain(self):
+        from robot.battery.practice_batch import constants
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'robot').mkdir()
+            (root / 'robot/config.py').write_text('SPEED_MULTIPLIER = 1.75\nDRAIN_PER_METRE = 0.5 * SPEED_MULTIPLIER\n')
+            self.assertEqual(constants(root)['DRAIN_PER_METRE'], .875)
+
+    def test_guarded_energy_cost_is_not_raw_infinite_route(self):
+        from robot.interfaces import BatteryState, Pose
+        with tempfile.TemporaryDirectory() as tmp:
+            trace = Trace(tmp, SimpleNamespace(CHARGER_X=0., CHARGER_Y=0., DOCK_RADIUS_M=.25))
+            plan = SimpleNamespace(route_home_m=math.inf, exploration_done=False)
+            battery = SimpleNamespace(needed_to_get_home=lambda length: length * 2.)
+            trace.record(1., SimpleNamespace(state=BatteryState.RETURN, level=10., reserve=5.),
+                         plan, SimpleNamespace(position_std=.1), Pose(2.,0.,0.), Pose(2.,0.,0.),
+                         .08, battery, energy_route_m=3.)
+            self.assertEqual(trace.last['predicted_cost'], 6.)
+            self.assertEqual(trace.last['distance_m'], .08)
+            self.assertTrue(math.isinf(trace.last['route_home_m']))
+            trace.file.close()
+
     def test_duplicate_updates_stop_preparation(self):
         duplicate = CONTROLLER.replace('        if done:', '        status = battery.update(moved, dt, plan.route_home_m, estimate.uncertainty, pose)\n        if done:')
         with self.assertRaises(ValueError):

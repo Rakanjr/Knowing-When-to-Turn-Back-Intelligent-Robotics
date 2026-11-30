@@ -59,7 +59,12 @@ def instrument(source):
                 return [node, *ast.parse('_practice_trace = Trace(ROOT, cfg)').body]
             if call == 'battery.update' and names == ['status']:
                 counts['update'] += 1
-                code = '_practice_trace.record(t, status, plan, estimate.uncertainty, true_pose, estimate.pose, moved, battery)'
+                if len(node.value.args) != 5 or node.value.keywords:
+                    raise ValueError('Review changed battery.update arguments')
+                travel = ast.unparse(node.value.args[0])
+                route = ast.unparse(node.value.args[2])
+                truth = 'read_true_pose(self_node)' if 'def read_true_pose(' in source else 'true_pose'
+                code = f'_practice_trace.record(t, status, plan, estimate.uncertainty, {truth}, estimate.pose, {travel}, battery, energy_route_m={route})'
                 return [node, *ast.parse(code).body]
             return node
         def visit_Expr(self, node):
@@ -95,14 +100,10 @@ def structural_issues(root):
 
 
 def constants(root):
-    values = {}
-    for node in ast.parse((root / 'robot/config.py').read_text(encoding='utf-8')).body:
-        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            try:
-                values[node.targets[0].id] = ast.literal_eval(node.value)
-            except (ValueError, TypeError):
-                pass
-    return values
+    code = "import runpy,json; c=runpy.run_path('robot/config.py'); print(json.dumps({k:v for k,v in c.items() if k.isupper()}))"
+    result = subprocess.check_output([sys.executable, '-B', '-c', code], cwd=root, text=True)
+    return json.loads(result)
+
 
 
 def prepare(args):
@@ -158,7 +159,7 @@ def prepare(args):
                 controller.with_name('explorer_body.py').write_text(body, encoding='utf-8')
                 shutil.copy2(HERE / 'practice_runtime.py', controller)
                 shutil.copy2(HERE / 'practice_probe.py', folder / 'robot/battery/practice_probe.py')
-                write_json(folder / 'practice-settings.json', dict(seed=seed, overrides=overrides))
+                write_json(folder / 'practice-settings.json', dict(seed=seed, overrides=overrides, controller_args=['--no-map-view'] if '--no-map-view' in body else []))
                 jobs.append(dict(id=folder.name, mode=mode, seed=seed, preset=preset,
                     world=world.relative_to(output).as_posix(), original_world_sha256=sha(original_world), world_sha256=sha(world), overrides=overrides,
                     files_sha256={p.relative_to(folder).as_posix(): sha(p) for p in
@@ -250,7 +251,7 @@ def summarize(batch):
         folder = batch / job['id']
         path = folder / 'results/battery_summary.json'
         row = dict(job=job['id'], status='not_run', outcome=None, classification=None, first_return_s=None,
-                   final_charge=None, true_home_m=None, coverage=None, return_phase_consumption=None)
+                   final_charge=None, true_home_m=None, coverage=None, return_phase_consumption=None, return_trigger=None, predicted_return_cost=None, reserve_at_return=None)
         execution = folder / 'execution.json'
         if execution.exists():
             row['status'] = 'error_or_incomplete'
@@ -260,6 +261,11 @@ def summarize(batch):
                        first_return_s=data['first_return']['time_s'] if data['first_return'] else None,
                        final_charge=data['result']['final_level'], true_home_m=data['last_trace'].get('true_home_m'),
                        coverage=data['result'].get('coverage'), return_phase_consumption=data.get('return_phase_consumption'))
+            first = data.get('first_return')
+            if first:
+                row['return_trigger'] = 'exploration_done' if first['exploration_done'] else 'energy_or_missing_route'
+                row['predicted_return_cost'] = first['predicted_cost']
+                row['reserve_at_return'] = first['reserve']
             execution_data = json.loads(execution.read_text()) if execution.exists() else {}
             if not execution.exists() or execution_data['exit_code'] != 0 or execution_data.get('wall_timeout') or execution_data.get('interrupted'):
                 row['status'] = 'error_or_incomplete'
@@ -283,7 +289,7 @@ def main():
     p.add_argument('--seeds', nargs='+', type=int, default=list(range(100, 105)))
     p.add_argument('--presets', nargs='+', default=['small'])
     p.add_argument('--modes', nargs='+', choices=MODES, default=list(MODES))
-    p.add_argument('--drain-scale', type=float, default=1.5)
+    p.add_argument('--drain-scale', type=float, default=1.0)
     p.add_argument('--base', type=float)
     p.add_argument('--gain', type=float)
     for action in ('check', 'summarize', 'run'):

@@ -13,6 +13,7 @@ settings = json.loads((ROOT / 'practice-settings.json').read_text(encoding='utf-
 for key, value in settings['overrides'].items():
     setattr(cfg, key, value)
 np.random.seed(settings['seed'])
+sys.argv = [sys.argv[0], *settings.get('controller_args', [])]
 (ROOT / 'runtime-settings.json').write_text(json.dumps({key: value for key, value in vars(cfg).items()
     if key.isupper() and isinstance(value, (str, float, int, bool, list, dict))}, indent=2), encoding='utf-8')
 

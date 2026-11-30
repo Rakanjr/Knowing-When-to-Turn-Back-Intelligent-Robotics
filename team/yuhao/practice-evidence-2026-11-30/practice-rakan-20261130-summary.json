@@ -1,0 +1,44 @@
+[
+  {
+    "job": "small-100-fixed",
+    "status": "completed",
+    "outcome": "docked",
+    "classification": "verified_docked",
+    "first_return_s": 341.472,
+    "final_charge": 29.87,
+    "true_home_m": 0.2484613111935043,
+    "coverage": null,
+    "return_phase_consumption": 6.903780970000362,
+    "return_trigger": "exploration_done",
+    "predicted_return_cost": 2.682281544546573,
+    "reserve_at_return": 5.0
+  },
+  {
+    "job": "small-100-adaptive",
+    "status": "completed",
+    "outcome": "docked",
+    "classification": "verified_docked",
+    "first_return_s": 341.472,
+    "final_charge": 29.87,
+    "true_home_m": 0.2484613111935043,
+    "coverage": null,
+    "return_phase_consumption": 6.903780970000362,
+    "return_trigger": "exploration_done",
+    "predicted_return_cost": 2.682281544546573,
+    "reserve_at_return": 2.098320083732922
+  },
+  {
+    "job": "small-100-truepose",
+    "status": "completed",
+    "outcome": "docked",
+    "classification": "verified_docked",
+    "first_return_s": 408.35200000000003,
+    "final_charge": 23.92,
+    "true_home_m": 0.24784264467493655,
+    "coverage": null,
+    "return_phase_consumption": 2.775640070000044,
+    "return_trigger": "exploration_done",
+    "predicted_return_cost": 2.6290583378888863,
+    "reserve_at_return": 2.1389193033732625
+  }
+]

@@ -1,3 +1,24 @@
+Update - 30 November 2026
+The tool now supports the separate true-pose mapper in Rakan/Jidnyesh's
+controller, computed speed-scaled config values, equivalent wheel travel, and
+the guarded energy route. Default drain scale is 1.0: preserve the source
+commit's coefficients. Do not stack the historical 1.5 multiplier on a new
+speed/energy model without a new calibration decision.
+Ground truth is read by the trace only to verify physical docking; normal
+navigation remains driven by the original controller's SLAM pose and map.
+The trace distance_m is cumulative battery-input wheel travel (including
+turns); the team's RunResult.distance_m remains forward odometry distance.
+Raw route_home_m and energy_route_m are both retained. predicted_cost uses
+energy_route_m, exactly as supplied to battery.update.
+The separate-mapper preflight executes the controller's actual mapping and
+map-selection statements offline. This verifies routing, not full navigation.
+The new controller's --no-map-view option disables GUI drawing; NPZ maps
+remain available. Older controllers retain deferred final GUI rendering.
+51 offline battery and tool checks passed. Full-run results are recorded
+separately and are not implied by these checks.
+
+Historical preparation and general workflow follow.
+
 Battery practice workflow - prepared 28 November 2026
 
 Status: offline preparation and checks only. No final parameter selection.
@@ -8,7 +29,7 @@ Commands below run from the repository root with the project Python selected.
 
 1. After the team fixes are merged, fetch origin and prepare a NEW batch folder:
 
-python -B -m robot.battery.practice_batch prepare --ref origin/development --batch results/practice-next --seeds 100 101 102 103 104 --presets small --drain-scale 1.5
+python -B -m robot.battery.practice_batch prepare --ref origin/development --batch results/practice-next --seeds 100 101 102 103 104 --presets small --drain-scale 1.0
 
 This creates 15 jobs (fixed, adaptive and truepose). Other presets may be added:
 --presets small medium large large_low

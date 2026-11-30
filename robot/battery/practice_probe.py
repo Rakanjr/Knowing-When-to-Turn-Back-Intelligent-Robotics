@@ -25,7 +25,7 @@ class Trace:
         self.file = (self.root / 'battery_trace.csv').open('w', newline='', encoding='utf-8')
         self.fields = ['time_s', 'state', 'level', 'reserve', 'route_home_m', 'predicted_cost',
                        'position_std', 'scan_match_quality', 'true_home_m', 'estimated_home_m',
-                       'exploration_done', 'distance_m']
+                       'exploration_done', 'distance_m', 'energy_route_m']
         self.writer = csv.DictWriter(self.file, fieldnames=self.fields)
         self.writer.writeheader()
         self.first_return = None
@@ -33,11 +33,14 @@ class Trace:
         self.distance = 0.0
         self.invalid_reserve_samples = 0
 
-    def record(self, t, status, plan, uncertainty, true_pose, estimated_pose, moved, battery):
+    def record(self, t, status, plan, uncertainty, true_pose, estimated_pose, moved, battery, energy_route_m=None):
         self.distance += moved
+        if energy_route_m is None:
+            energy_route_m = plan.route_home_m
         row = dict(time_s=t, state=status.state.value, level=status.level, reserve=status.reserve,
                    route_home_m=plan.route_home_m,
-                   predicted_cost=battery.needed_to_get_home(plan.route_home_m),
+                   energy_route_m=energy_route_m,
+                   predicted_cost=battery.needed_to_get_home(energy_route_m),
                    position_std=uncertainty.position_std,
                    scan_match_quality=getattr(uncertainty, 'scan_match_quality', None),
                    true_home_m=true_pose.distance_to(self.cfg.CHARGER_X, self.cfg.CHARGER_Y) if true_pose else None,

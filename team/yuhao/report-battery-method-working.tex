@@ -1,4 +1,5 @@
-% Working draft only: review against the final agreed implementation.
+% Working draft for Rakan snapshot f8a2269, reviewed 30 November 2026.
+% Shared branch integration and calibration remain pending.
 % Do not paste into the submitted report until the reserve definition and
 % shared drain settings are frozen. No experimental result is claimed here.
 % The optional scan-match contribution is intentionally left unresolved.
@@ -6,8 +7,9 @@
 We model remaining battery charge in abstract units. At each simulation step,
 charge is reduced by a distance-dependent term and a time-dependent term:
 \(B_{t+1}=\max(0,B_t-a\Delta s-b\Delta t)\), where \(\Delta s\) is the
-magnitude of the odometry forward increment. The time term accounts for
-consumption while waiting or turning. The same coefficients are used to
+mean absolute wheel travel, computed as
+\(\max(|\Delta d|,w|\Delta\theta|/2)\), with axle width \(w\).
+This includes in-place turns; the time term also accounts for waiting. The same coefficients are used to
 estimate return expenditure, \(\hat E_{\mathrm{home}}=aL+bL/v\), where
 \(L\) is the planner's reported return distance and \(v\) is the assumed
 cruising speed. Turns, delays and route changes can make this estimate optimistic.

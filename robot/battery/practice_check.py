@@ -1,4 +1,5 @@
 """Offline interface smoke check for an isolated source snapshot (not Webots)."""
+import ast
 import inspect
 import json
 import math
@@ -53,7 +54,36 @@ def main():
                 assert isinstance(result, SlamOutput), 'SLAM must return SlamOutput'
                 assert math.isfinite(result.uncertainty.position_std)
         def true_mapping():
-            assert 'mapping_pose' in inspect.signature(slam.update).parameters, 'mapping_pose not supported'
+            if 'mapping_pose' not in inspect.signature(slam.update).parameters:
+                # New controller maintains a separate true-pose map. Execute its
+                # actual mapping/selection statements with an observing mapper.
+                source = (root / 'controllers/explorer/explorer.py').read_text()
+                tree = ast.parse(source)
+                nodes = list(ast.walk(tree))
+                update = next(n for n in nodes if isinstance(n, ast.If)
+                              and any(isinstance(c, ast.Call) and ast.unparse(c.func) == 'reference_mapper.update' for c in ast.walk(n))
+                              and 'reference_mapper is not None' in ast.unparse(n.test))
+                selection = next(n for n in nodes if isinstance(n, ast.Assign) and any(ast.unparse(t) == 'navigation_map' for t in n.targets))
+                from robot.slam.mapping import OccupancyGridMapper
+                mapper = OccupancyGridMapper()
+                captured = []
+                original = mapper.update
+                def observe(scan, pose):
+                    captured.append(pose)
+                    return original(scan, pose)
+                mapper.update = observe
+                from types import SimpleNamespace
+                target = Pose(1., 1., .2)
+                estimated_map = object()
+                namespace = dict(reference_mapper=mapper, step=1, map_interval=3, scan=scan,
+                                 true_pose=target, cfg=cfg, estimate=SimpleNamespace(map=estimated_map))
+                cfg.USE_TRUE_POSE = True
+                exec(compile(ast.Module(body=[update, selection], type_ignores=[]), '<mapping-route>', 'exec'), namespace)
+                assert captured == [target] and namespace['navigation_map'] is mapper.map
+                cfg.USE_TRUE_POSE = False
+                exec(compile(ast.Module(body=[selection], type_ignores=[]), '<mapping-route>', 'exec'), namespace)
+                assert namespace['navigation_map'] is estimated_map
+                return
             captured = []
             original = slam.mapper.update
             def capture(scan, pose, *args, **kwargs):

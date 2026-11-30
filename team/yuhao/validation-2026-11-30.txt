@@ -1,0 +1,58 @@
+Practice validation - 30 November 2026
+
+Source: Rakan f8a22690c5313d0c020a6cbe3c5a886ad77e9536, including Jidnyesh
+96a2290, not Kangbo 1eb4237. No shared source or production settings edited.
+These are practice seed 100 results, not report/evaluation seeds 0-9.
+
+Settings: speed 0.2625 m/s, distance drain 0.875 per wheel metre, time drain
+0.01 per second, full initial charge 100, 1800-s simulation limit. Fixed
+reserve 5; adaptive reserve 2 + 10 * position_std. No extra drain multiplier.
+NumPy and Webots physics seeds explicitly set to 100. Webots R2025a.
+
+Completed runs (all processes exit 0; no wall timeout):
+Small fixed: RETURN 341.472 s; docked 397.504 s; final charge 29.8662;
+             actual charger distance 0.248461 m.
+Small adaptive: identical physical/energy trace; reserve differs;
+                same RETURN/docking times and final charge.
+Small true pose: RETURN 408.352 s; docked 424.032 s; final charge 23.9218;
+                 actual charger distance 0.247843 m.
+All three small runs first returned because exploration_done was true, with
+charge well above the energy threshold. They validate return execution but
+cannot identify an advantageous adaptive reserve.
+
+Medium fixed: RETURN 450.816 s; charge 16.8595; predicted cost 11.8613;
+              depleted 597.600 s, 9.392093 m from charger.
+Medium adaptive: RETURN 475.456 s; charge 14.0291; predicted cost 11.8011;
+                 reserve 2.24118; depleted at the same time and location.
+Both medium traces have identical positions, charge and wheel travel despite
+the different return transition. Tracking stays false from 354.848 s until
+termination. Controller code rotates while tracking is false. At that first
+failed step, charge is 27.8906 and true/estimated charger distances are 9.2351
+and 8.0476 m, while position_std is 0.01133 m. The distance difference is a
+LOWER BOUND on position error, not the full XY error. This is evidence of a
+tracking/localisation blocker before either battery threshold, not proof that
+reserve tuning alone can resolve it. Root cause of rejected alignment is not
+yet established.
+
+Small fixed/adaptive actual return consumption is 6.90378 versus initial
+estimate 2.68228. Small true-pose consumption is 2.77564 versus 2.62906.
+Failed medium return consumption is not the energy needed for a successful
+return, and must not be used as that calibration target.
+
+Checks: 51 local battery/tool unit checks passed. The candidate snapshot's
+38 battery/contract checks also passed. Mapping-route and SLAM preflight
+passed. No final parameters selected; no benefit claim is justified yet.
+Coverage is unavailable in RunResult; normal SLAM mean XY error also remains
+missing. Neither is replaced with zero. Physical docking is independently
+observed by the battery trace without feeding truth into normal navigation.
+
+Artifacts: practice-evidence-2026-11-30/ contains per-run results, runtime
+settings, source/world/tool hashes, executions, preflights and 5-s trace
+samples plus first-RETURN/terminal rows. Full raw logs remain in local results/
+practice-rakan-20261130 and results/practice-rakan-medium-20261130. Hashes of
+raw CSV files are retained in run-records.json.
+
+Next: ask SLAM/control owners to investigate continuous tracking rejection on
+medium seed 100, agree the integrated uncertainty definition with Kangbo, then
+repeat the affected run before practice 100-104 calibration. Keep this patch
+limited to battery tooling and Yuhao's records. README was not edited.

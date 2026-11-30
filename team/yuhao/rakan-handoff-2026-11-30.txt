@@ -1,0 +1,7 @@
+Hi Rakan, I tested your f8a2269 snapshot with its existing speed/drain settings (no extra 1.5x drain). Small practice seed 100 docked in all three modes. Fixed and adaptive both returned because exploration finished, so this does not yet distinguish the reserve policies.
+
+Medium practice seed 100 still has a blocker: tracking_ok stays false from 354.848 s, before either battery return threshold. The controller then keeps rotating near 9.39 m from home. Fixed enters RETURN at 450.816 s; adaptive at 475.456 s. Both deplete at 597.600 s in the same location. At the start of continuous tracking failure, the true/estimated distances from home differ by at least 1.19 m, while position_std is only 0.0113 m.
+
+Could you and the SLAM/control owners check the rejected-alignment recovery on this medium seed? This snapshot includes Jad's changes but not Kangbo's latest branch. We also need one agreed integrated uncertainty definition before I can freeze the reserve calibration. Evidence is in team/yuhao/practice-evidence-2026-11-30/ and validation-2026-11-30.txt on my battery/tuning-20261124 branch.
+
+My battery tooling checks pass. I have not changed production parameters or README, and these are practice results only, not final report numbers.

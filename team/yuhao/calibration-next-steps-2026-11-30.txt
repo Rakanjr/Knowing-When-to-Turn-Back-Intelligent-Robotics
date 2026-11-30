@@ -1,0 +1,38 @@
+Practice calibration decision plan - 30 November 2026
+Submission deadline: 4 December 2026.
+
+Candidate under test: Rakan f8a22690c5313d0c020a6cbe3c5a886ad77e9536.
+This includes Jidnyesh 96a2290 but not Kangbo 1eb4237. Development remains
+67175a3. This is an isolated candidate test, not a completed team integration.
+Do not replace either teammate's SLAM files by copying the other branch.
+
+Protocol
+- Keep source speed, distance drain and time drain unchanged: 0.2625 m/s,
+  0.875 abstract charge units per wheel metre, and 0.01 units per second.
+- Fixed reserve 5; current adaptive candidate base 2 and gain 10 per metre.
+- Explicit NumPy/physics seed 100; normal initial charge; 1800 s sim horizon.
+- Small: fixed, adaptive, true-pose. Medium: fixed and adaptive diagnostic pair.
+- Record physical docking separately from the battery's estimated-pose event.
+- Keep all failures and missing metrics. No final-seed result is claimed.
+
+Decision gates
+1. Separate early exploration completion from the battery threshold trigger.
+   Runs ending exploration with substantial charge do not identify a useful
+   reserve gain even when both policies dock.
+2. For successful returns, compare actual return consumption with the estimate
+   at RETURN. Failed returns provide only a lower bound on needed expenditure.
+3. If an adaptive return depletes but localisation and route following remain
+   usable, evaluate a larger reserve candidate on practice seeds. Do not infer
+   that more reserve fixes a missing route, false docking or failed tracking.
+4. Obtain one agreed integrated version and uncertainty definition before
+   freezing coefficients. Repeat affected checks after any SLAM/control change.
+5. Extend an accepted candidate across practice seeds 100-104 and the agreed
+   presets. A single seed or only small offices is not completed calibration.
+6. Freeze source/settings before Abdullah's final seeds 0-9. Main Comparison
+   text and all report outcome numbers must use those final runs only.
+
+Reporting
+The method draft is updated for wheel-travel energy but remains provisional.
+README updates require showing Yuhao the exact proposed text first.
+Do not claim that the uncertainty reserve improves outcomes without final
+paired evidence, or describe position spread as a calibrated probability.
