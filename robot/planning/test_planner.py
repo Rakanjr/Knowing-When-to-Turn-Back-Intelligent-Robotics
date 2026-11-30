@@ -44,12 +44,12 @@ assert out.route_home_m > math.dist((2.0, -1.0), (0.0, 0.0)) + 1.0, "goes round 
 assert out.path_to_frontier[-1][0] > 2.5, "the frontier is the door on the right"
 assert not out.exploration_done
 
-# 2. Nothing seen yet (the placeholder SLAM): not done, and no inf for the battery.
+# 2. Unseen terrain supplies no verified home route.
 blank = OccupancyMap.blank(cfg.MAP_WIDTH_M, cfg.MAP_HEIGHT_M, cfg.MAP_RESOLUTION_M)
 out = Planner().update(blank, Pose(1.0, 1.0, 0.0))
 assert not out.exploration_done, "an unexplored map is not a finished one"
 assert out.path_to_frontier == []
-assert out.path_home == [(0.0, 0.0)] and abs(out.route_home_m - math.sqrt(2)) < 1e-9
+assert out.path_home == [] and math.isinf(out.route_home_m)
 
 # 3. Robot pressed against the left wall (inside the forbidden strip): it still gets out.
 out = Planner().update(m, Pose(-0.88, -1.0, 0.0))
@@ -87,6 +87,22 @@ for _ in range(20):
 assert out.exploration_done, "finishes instead of waiting at the patch"
 assert len(set(targets)) == len(targets), "never sent back to a target it already reached"
 print(f"stuck patch: {len(targets)} targets visited, then done")
+
+# 7. The only frontier left can't be reached: finished, instead of wandering.
+sealed = room(right_door=False)
+ur0, uc0 = sealed.world_to_cell(4.0, -1.0)
+ur1, uc1 = sealed.world_to_cell(5.0, 1.0)
+sealed.grid[ur0:ur1, uc0:uc1] = 0.0          # free floor outside the closed room
+out = Planner().update(sealed, Pose(0.0, 0.0, 0.0))
+assert out.exploration_done, "an unreachable frontier doesn't keep exploration going"
+
+# 8. The only frontier is skipped for now: not finished, and tried again later.
+p = Planner()
+p.deferred = [((2.95, y / 10), 5) for y in range(-5, 6)]   # skip the whole door until update 5
+out = p.update(room(), Pose(0.0, 0.0, 0.0))
+assert out.path_to_frontier == [] and not out.exploration_done, "a skipped door is not finished"
+p.updates = 5
+assert p.update(room(), Pose(0.0, 0.0, 0.0)).path_to_frontier, "tries the door again"
 
 print("all planner checks passed")
 

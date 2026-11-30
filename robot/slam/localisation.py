@@ -139,9 +139,13 @@ class ParticleFilter:
         p_y = self.particles[:, 1:2]
         p_theta = self.particles[:, 2:3]
 
-        total_angles = p_theta + angles[None, :]
-        endpoints_x = p_x + ranges[None, :] * np.cos(total_angles)
-        endpoints_y = p_y + ranges[None, :] * np.sin(total_angles)
+        offset_x = cfg.LIDAR_OFFSET_X_M
+        offset_y = cfg.LIDAR_OFFSET_Y_M
+        sensor_x = p_x + offset_x * np.cos(p_theta) - offset_y * np.sin(p_theta)
+        sensor_y = p_y + offset_x * np.sin(p_theta) + offset_y * np.cos(p_theta)
+        total_angles = p_theta + cfg.LIDAR_YAW_RAD + angles[None, :]
+        endpoints_x = sensor_x + ranges[None, :] * np.cos(total_angles)
+        endpoints_y = sensor_y + ranges[None, :] * np.sin(total_angles)
 
         # Convert endpoints to cell indices
         cell_cols = np.floor((endpoints_x - origin_x) / res).astype(np.int32)
@@ -176,8 +180,9 @@ class ParticleFilter:
         probs[is_near] = 0.5 * z_hit + z_rand
         probs[is_hit] = z_hit + z_rand
 
-        # Sum log-likelihood across all evaluated beams for each particle
-        log_scores = np.sum(np.log(probs), axis=1)
+        # Adjacent beams are correlated. Average their log scores so changing
+        # beam count cannot arbitrarily sharpen the posterior and collapse it.
+        log_scores = np.mean(np.log(probs), axis=1)
 
         # Combine with current particle weights
         log_weights = np.log(self.weights + 1e-300) + log_scores
@@ -189,6 +194,28 @@ class ParticleFilter:
             self.weights = weights / total_w
         else:
             self.weights.fill(1.0 / self.num_particles)
+
+    def observe_alignment(self, pose: Pose, covariance: np.ndarray) -> None:
+        """Fuse an accepted scan-registration pose with the particle cloud.
+
+        A measurement proposal keeps support near a recovered scan pose after
+        wheel slip; the remaining particles retain the motion/map hypothesis.
+        """
+        count = max(1, round(self.num_particles * cfg.REG_PROPOSAL_FRACTION))
+        proposal = np.random.multivariate_normal(
+            [pose.x, pose.y, pose.theta], covariance, size=count)
+        self.particles[:count] = proposal
+        self.particles[:, 2] = np.arctan2(np.sin(self.particles[:, 2]),
+                                         np.cos(self.particles[:, 2]))
+        self.weights *= 1. - cfg.REG_PROPOSAL_FRACTION
+        self.weights[:count] = cfg.REG_PROPOSAL_FRACTION / count
+        error = self.particles - [pose.x, pose.y, pose.theta]
+        error[:, 2] = np.arctan2(np.sin(error[:, 2]), np.cos(error[:, 2]))
+        squared = np.einsum('ni,ij,nj->n', error, np.linalg.inv(covariance), error)
+        likelihood = np.exp(-.5 * (squared - squared.min()))
+        self.weights *= likelihood
+        self.weights /= self.weights.sum()
+        self.resample()
 
     def resample(self) -> None:
         """Low-variance (systematic) resampling when effective particles is low."""

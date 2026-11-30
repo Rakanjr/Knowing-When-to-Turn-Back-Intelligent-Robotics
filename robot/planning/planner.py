@@ -13,7 +13,7 @@ import numpy as np
 
 from robot import config as cfg
 from robot.interfaces import OccupancyMap, PlannerModule, PlanOutput, Pose
-from robot.planning.costmap import FREE, coarse_map, step_costs
+from robot.planning.costmap import FREE, OCCUPIED, coarse_map, step_costs
 from robot.planning.frontiers import find_frontiers
 from robot.planning.search import search
 
@@ -21,11 +21,19 @@ from robot.planning.search import search
 class Planner(PlannerModule):
     def __init__(self):
         self.target = None  # (x, y) of the frontier we are heading for
+        self.trail = []
+        self.deferred = []
+        self.updates = 0
+        self.pending_goals = False
         self.visited = []    # (x, y) of targets we reached, never chosen again
 
     def update(self, occ_map: OccupancyMap, pose: Pose) -> PlanOutput:
+        self.updates += 1
+        self.deferred = [(point, until) for point, until in self.deferred if until > self.updates]
         robot = (pose.x, pose.y)
         home = (cfg.CHARGER_X, cfg.CHARGER_Y)
+        if not self.trail or math.dist(robot, self.trail[-1]) >= cfg.MIN_FRONTIER_SIZE_M:
+            self.trail.append(robot)
 
         # 1. Cost map, with a way out if the robot or the charger is too close to a wall.
         cmap = coarse_map(occ_map, keep=[robot, home])
@@ -35,18 +43,30 @@ class Planner(PlannerModule):
         open_around(cmap, cost, start)
         open_around(cmap, cost, goal)
 
-        # 2. Route home (A*). If there is none yet, use the straight line, never inf:
-        #    the battery treats inf as "go home now".
+        # 2. Route home through observed free cells only. Missing routes are
+        # explicitly unavailable so return control can stop and rescan.
         cells, _ = search(cmap, cost, start, {goal}, target=goal)
-        path_home = waypoints(cmap, cells)[:-1] + [home] if cells else [home]
-        route_home_m = length([robot] + path_home)
+        path_home = waypoints(cmap, cells)[:-1] + [home] if cells else []
+        if not path_home and math.dist(robot, home) <= cfg.WAYPOINT_REACHED_M:
+            path_home = [home]
+        elif not path_home and self.trail and math.dist(self.trail[0], home) <= cfg.WAYPOINT_REACHED_M:
+            # Retrace actual travelled viewpoints when map confidence temporarily
+            # breaks A*. LiDAR safety and replanning still handle new obstacles.
+            path_home = remembered_home(cmap, robot, self.trail, home)
+        route_home_m = length([robot] + path_home) if path_home else math.inf
 
         # 3. Frontier (Dijkstra). Only "done" once the robot can see its own square:
         #    on an unexplored map there are no frontiers either, but it has only just started.
         path_to_frontier = self.frontier_path(cmap, cost, start,robot)
-        exploration_done = self.target is None and cmap.grid[start] == FREE
+        exploration_done = not self.pending_goals and cmap.grid[start] == FREE
 
         return PlanOutput(path_to_frontier, path_home, route_home_m, bool(exploration_done))
+
+    def defer_target(self):
+        """Temporarily avoid a viewpoint that produced physical recovery."""
+        if self.target is not None:
+            self.deferred.append((self.target, self.updates + cfg.FRONTIER_RETRY_UPDATES))
+            self.target = None
 
     def frontier_path(self, cmap, cost, start, robot):
         # Reached the target but the lidar couldn't clear it (e.g. a "not sure" patch):
@@ -57,7 +77,26 @@ class Planner(PlannerModule):
         goals = {cell for f in find_frontiers(cmap) for cell in f
                  if all(math.dist(cmap.cell_to_world(*cell), v) > cfg.MIN_FRONTIER_SIZE_M
                         for v in self.visited)}
+        all_goals = goals
+        goals = {cell for cell in goals
+                 if all(math.dist(cmap.cell_to_world(*cell), point) > cfg.MIN_FRONTIER_SIZE_M
+                        for point, _ in self.deferred)}
+        # Previously travelled corridors remain usable, but new viewpoints
+        # have a lower exploration cost. Return routing uses the original cost.
+        cost = cost.copy()
+        revisited = np.zeros(cost.shape, dtype=bool)
+        radius = cfg.MIN_FRONTIER_SIZE_M / cmap.resolution
+        for point in self.trail:
+            r, c = cmap.world_to_cell(*point)
+            n = math.ceil(radius)
+            r0, r1 = max(0, r - n), min(cost.shape[0], r + n + 1)
+            c0, c1 = max(0, c - n), min(cost.shape[1], c + n + 1)
+            rr, cc = np.ogrid[r0:r1, c0:c1]
+            revisited[r0:r1, c0:c1] |= (rr - r) ** 2 + (cc - c) ** 2 <= radius ** 2
+        cost[revisited] += cfg.FRONTIER_REVISIT_PENALTY
         cells, cost_new = search(cmap, cost, start, goals)  # nearest frontier
+         # Not finished while a frontier can be reached, even one skipped for now.
+        self.pending_goals = bool(cells or search(cmap, cost, start, all_goals)[0])
         if not cells:
             self.target = None
             return []
@@ -97,3 +136,16 @@ def waypoints(cmap, cells):
 def length(points):
     """Length in metres of a line through the points."""
     return sum(math.dist(a, b) for a, b in zip(points, points[1:]))
+
+def remembered_home(cmap, robot, trail, home):
+    """Use driven segments only while current observations do not block them."""
+    points = [robot] + list(reversed(trail)) + [home]
+    for a, b in zip(points, points[1:]):
+        samples = max(2, math.ceil(math.dist(a, b) / cmap.resolution) + 1)
+        for x, y in np.linspace(a, b, samples):
+            row, col = cmap.world_to_cell(x, y)
+            if not (0 <= row < cmap.grid.shape[0] and 0 <= col < cmap.grid.shape[1]):
+                return []
+            if cmap.grid[row, col] == OCCUPIED:
+                return []
+    return points[1:]
