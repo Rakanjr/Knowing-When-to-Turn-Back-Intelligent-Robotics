@@ -58,7 +58,7 @@ class Battery(BatteryModule):
             self.level = 0.0
             self.state = BatteryState.DEAD
         elif (self.state == BatteryState.RETURN
-              and pose.distance_to(cfg.CHARGER_X, cfg.CHARGER_Y) <= cfg.DOCK_RADIUS_M):
+              and pose.distance_to(cfg.CHARGER_X, cfg.CHARGER_Y) <= cfg.DOCK_DECISION_RADIUS_M):
             self.state = BatteryState.DOCKED
         elif (self.state == BatteryState.EXPLORE
               and self.level <= self.needed_to_get_home(route_home_m) + reserve):
