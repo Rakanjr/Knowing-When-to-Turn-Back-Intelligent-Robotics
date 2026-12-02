@@ -23,7 +23,7 @@ class BatteryTests(unittest.TestCase):
             CRUISE_SPEED_MPS=0.15, RESERVE_MODE="fixed",
             FIXED_RESERVE=5.0, UNCERTAINTY_BASE_RESERVE=2.0,
             UNCERTAINTY_GAIN=10.0, CHARGER_X=0.0, CHARGER_Y=0.0,
-            DOCK_RADIUS_M=0.25,
+            DOCK_RADIUS_M=0.25, DOCK_DECISION_RADIUS_M=0.20,
         )
         settings.start()
         self.addCleanup(settings.stop)
@@ -97,11 +97,32 @@ class BatteryTests(unittest.TestCase):
         self.assertEqual(status.state, BatteryState.RETURN)
 
     def test_docking_radius_boundary(self):
-        for x, expected in ((0.251, BatteryState.RETURN), (0.25, BatteryState.DOCKED)):
+        for x, expected in ((0.251, BatteryState.RETURN), (0.25, BatteryState.RETURN),
+                            (0.201, BatteryState.RETURN), (0.20, BatteryState.DOCKED),
+                            (0.19, BatteryState.DOCKED)):
             with self.subTest(x=x):
                 battery = Battery()
                 battery.state = BatteryState.RETURN
                 status = battery.update(0.0, 0.0, x, self.low_uncertainty, Pose(x, 0.0, 0.0))
+                self.assertEqual(status.state, expected)
+
+    def test_physical_radius_does_not_control_docking_decision(self):
+        # Evaluation may check true position at 0.25 m, but the battery only
+        # receives the navigation pose and must continue from 0.23 m.
+        for mode in ('fixed', 'uncertainty'):
+            with self.subTest(mode=mode), patch.multiple(
+                    cfg, RESERVE_MODE=mode, DOCK_RADIUS_M=0.50):
+                battery = Battery()
+                battery.state = BatteryState.RETURN
+                status = battery.update(0., 0., .23, self.low_uncertainty, Pose(.23, 0., 0.))
+                self.assertEqual(status.state, BatteryState.RETURN)
+
+    def test_decision_radius_is_configurable(self):
+        for radius, expected in ((.18, BatteryState.RETURN), (.21, BatteryState.DOCKED)):
+            with self.subTest(radius=radius), patch.object(cfg, 'DOCK_DECISION_RADIUS_M', radius):
+                battery = Battery()
+                battery.state = BatteryState.RETURN
+                status = battery.update(0., 0., .19, self.low_uncertainty, Pose(.19, 0., 0.))
                 self.assertEqual(status.state, expected)
 
     def test_empty_battery_is_clamped_to_zero(self):

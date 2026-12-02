@@ -65,7 +65,8 @@ MAX_TURN_RATE = 1.5       # rad/s
 
 CHARGER_X = 0.0
 CHARGER_Y = 0.0
-DOCK_RADIUS_M = 0.25      # DECIDE: "docked" = this close to the charger
+DOCK_RADIUS_M = 0.25      # Physical success radius, checked using true position.
+DOCK_DECISION_RADIUS_M = 0.20  # Navigation-pose stopping threshold; allows a 5 cm margin.
 
 # --------------------------------------------------------------------------
 # Map (Kangbo, Rakan)
