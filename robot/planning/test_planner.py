@@ -104,6 +104,25 @@ assert out.path_to_frontier == [] and not out.exploration_done, "a skipped door 
 p.updates = 5
 assert p.update(room(), Pose(0.0, 0.0, 0.0)).path_to_frontier, "tries the door again"
 
+# 9. SLAM drift blocks the normal way home with a "not sure" strip, and puts a wall on
+#    an old part of the trip that isn't on the way: still gets a short route home.
+drift = room()
+p = Planner()
+for x, y in [(0.0, 0.0), (2.5, 0.0), (2.5, 1.0), (2.0, 0.0)]:
+    p.update(drift, Pose(x, y, 0.0))
+sr0, sc0 = drift.world_to_cell(1.0, -1.5)
+sr1, sc1 = drift.world_to_cell(1.2, 1.5)
+drift.grid[sr0:sr1, sc0:sc1] = 0.45          # the "not sure" strip, right across the room
+wr, wc = drift.world_to_cell(2.5, 0.5)
+drift.grid[wr - 2:wr + 2, wc - 2:wc + 2] = 1.0   # a wall on the trip, away from the way home
+out = p.update(drift, Pose(2.0, 0.0, 0.0))
+assert out.route_home_m < 2.5, "uses the squares it drove on, not the whole trip"
+
+# 10. A wall right across the way home: no route, so it never drives through walls.
+drift.grid[sr0:sr1, sc0:sc1] = 1.0
+out = p.update(drift, Pose(2.0, 0.0, 0.0))
+assert out.path_home == [] and math.isinf(out.route_home_m), "never goes through a wall"
+
 print("all planner checks passed")
 
 # Plot case 1: the planner's waypoints (dots) on the map.

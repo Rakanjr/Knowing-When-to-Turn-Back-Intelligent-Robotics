@@ -46,13 +46,13 @@ class Planner(PlannerModule):
         # 2. Route home through observed free cells only. Missing routes are
         # explicitly unavailable so return control can stop and rescan.
         cells, _ = search(cmap, cost, start, {goal}, target=goal)
+        if not cells:
+            # SLAM drift can narrow or block the way on the map: also allow driven squares.
+            trail_cost = open_trail(cmap, cost, self.trail + [robot])
+            cells, _ = search(cmap, trail_cost, start, {goal}, target=goal)
         path_home = waypoints(cmap, cells)[:-1] + [home] if cells else []
         if not path_home and math.dist(robot, home) <= cfg.WAYPOINT_REACHED_M:
             path_home = [home]
-        elif not path_home and self.trail and math.dist(self.trail[0], home) <= cfg.WAYPOINT_REACHED_M:
-            # Retrace actual travelled viewpoints when map confidence temporarily
-            # breaks A*. LiDAR safety and replanning still handle new obstacles.
-            path_home = remembered_home(cmap, robot, self.trail, home)
         route_home_m = length([robot] + path_home) if path_home else math.inf
 
         # 3. Frontier (Dijkstra). Only "done" once the robot can see its own square:
@@ -123,6 +123,22 @@ def open_around(cmap, cost, cell):
     near = (slice(max(r - n, 0), r + n + 1), slice(max(c - n, 0), c + n + 1))
     stuck = np.isinf(cost[near]) & (cmap.grid[near] == FREE)
     cost[near][stuck] = cfg.SAFE_DISTANCE_M / cfg.ROBOT_RADIUS_M
+
+def open_trail(cmap, cost, trail):
+    """Copy of `cost` where the squares the robot has driven on, and the ones next
+    to them, can be used even if they are now unknown or too close to a wall, at
+    the highest normal cost. Walls stay closed."""
+    cost = cost.copy()
+    for a, b in zip(trail, trail[1:]):
+        steps = math.ceil(2 * math.dist(a, b) / cmap.resolution) + 2
+        for x, y in np.linspace(a, b, steps):
+            r, c = cmap.world_to_cell(x, y)
+            # max(..., 0): the trail can leave the cropped map, and a negative
+            # index would wrap round to the other side.
+            near = (slice(max(r - 1, 0), max(r + 2, 0)), slice(max(c - 1, 0), max(c + 2, 0)))
+            closed = np.isinf(cost[near]) & (cmap.grid[near] != OCCUPIED)
+            cost[near][closed] = cfg.SAFE_DISTANCE_M / cfg.ROBOT_RADIUS_M
+    return cost
 
 
 def waypoints(cmap, cells):
