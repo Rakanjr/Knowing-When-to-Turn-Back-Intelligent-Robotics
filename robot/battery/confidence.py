@@ -1,7 +1,9 @@
 """Convert SLAM position spread into a return reserve, not a probability.
 
-SLAM owns particle summarisation. This battery-side policy consumes its
-position_std in metres; it does not invent a calibrated confidence percentage.
+SLAM owns uncertainty summarisation. position_std is the conservative maximum
+of particle spread and accumulated odometry spread; when available, a
+scan-to-map likelihood quality penalty is also applied. The quality
+score is experimental and is not a calibrated confidence percentage.
 """
 import math
 
@@ -27,20 +29,27 @@ def reserve_from_slam(uncertainty: Uncertainty) -> float:
     if any(not math.isfinite(value) or value < 0 for value in (base, gain)):
         raise ValueError('Uncertainty reserve base and gain must be finite and non-negative')
     spread = uncertainty.position_std
+    odometry_spread = uncertainty.odometry_position_std
+    if odometry_spread is not None:
+        if not math.isfinite(odometry_spread) or odometry_spread < 0:
+            return math.inf
+        spread = max(spread, odometry_spread)
     if not math.isfinite(spread) or spread < 0:
         return math.inf
+
+    reserve = base + gain * spread
     scan_quality = uncertainty.scan_match_quality
     if scan_quality is None:
-        return base + gain * spread
-    if not math.isfinite(scan_quality):
+        return reserve
+    if not math.isfinite(scan_quality) or not 0.0 <= scan_quality <= 1.0:
         return math.inf
-    bad_match = max(
-        0.0,
-        (cfg.SCAN_MATCH_BAD_THRESHOLD - scan_quality)
-        / cfg.SCAN_MATCH_BAD_THRESHOLD,
-        )
-    return (
-        base
-        + gain * spread
-        + cfg.SCAN_MATCH_RESERVE_GAIN * bad_match
-        )
+
+    threshold = float(cfg.SCAN_MATCH_BAD_THRESHOLD)
+    quality_gain = float(cfg.SCAN_MATCH_RESERVE_GAIN)
+    if not math.isfinite(threshold) or not 0.0 < threshold <= 1.0:
+        raise ValueError('SCAN_MATCH_BAD_THRESHOLD must be finite and in (0, 1]')
+    if not math.isfinite(quality_gain) or quality_gain < 0.0:
+        raise ValueError('SCAN_MATCH_RESERVE_GAIN must be finite and non-negative')
+
+    bad_match = max(0.0, (threshold - scan_quality) / threshold)
+    return reserve + quality_gain * bad_match

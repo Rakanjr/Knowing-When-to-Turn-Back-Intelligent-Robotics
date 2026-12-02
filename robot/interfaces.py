@@ -128,16 +128,18 @@ class OccupancyMap:
 
 @dataclass
 class Uncertainty:
-    """How unsure SLAM is about the robot's pose, from the particle spread.
+    """Pose uncertainty and diagnostic quality measures reported by SLAM.
 
-    DECIDE (Kangbo, Yuhao): which number drives the battery reserve?
-    The draft uses position_std. heading_std and effective_particles are
-    there so we can try them later without changing the interface.
+    position_std is the conservative maximum of particle-cloud dispersion and
+    accumulated odometry-only spread. odometry_position_std exposes the latter
+    separately. scan_match_quality is a scan-to-map likelihood indicator, not
+    a calibrated probability of global pose correctness.
     """
     position_std: float         # metres: spread of particle positions
     heading_std: float          # radians: spread of particle headings
     effective_particles: float  # 1 / sum(w^2); low = the filter is struggling
-    scan_match_quality: Optional[float] = None
+    scan_match_quality: Optional[float] = None  # [0, 1]; None until map matching is available
+    odometry_position_std: Optional[float] = None  # metres; accumulated dead-reckoning spread
 
 
 @dataclass
@@ -219,8 +221,13 @@ class SlamModule(ABC):
     robot/slam/slam.py."""
 
     @abstractmethod
-    def update(self, odom: OdometryDelta, scan: LidarScan) -> SlamOutput:
-        """Called every timestep."""
+    def update(
+        self,
+        odom: OdometryDelta,
+        scan: LidarScan,
+        mapping_pose: Optional[Pose] = None,
+    ) -> SlamOutput:
+        """Update SLAM; mapping_pose optionally supplies a ground-truth map pose."""
 
 
 class PlannerModule(ABC):

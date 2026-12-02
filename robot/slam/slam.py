@@ -1,18 +1,11 @@
-"""Integrated SLAM module: Bhavan's particle-filter localisation and
-Kangbo's weighted occupancy-grid mapping and pose-uncertainty summary.
+"""Particle-filter SLAM with registration against retained LiDAR keyframes.
 
-This is the single runtime SLAM entry point used by controllers/explorer.py:
-    Slam.update(odom, scan) -> SlamOutput(pose, map, uncertainty)
-
-Localisation order in each timestep:
-    1. Bhavan's ParticleFilter predicts particles from odometry.
-    2. It scores particles against the map built up to the previous timestep.
-    3. It resamples if the effective particle count is low.
-    4. Kangbo's uncertainty module summarises the resulting particle cloud.
-    5. Kangbo's mapper integrates the current LiDAR scan from that same
-       weighted particle cloud and updates the occupancy map.
-
-The shared contract in robot/interfaces.py is unchanged.
+Owners: Bhavan (localisation), Kangbo (mapping and uncertainty).
+Wheel motion predicts pose and particles. Accepted scan registration provides
+an observation-informed particle proposal and one consistent map insertion
+pose. Failed tracking freezes ordinary SLAM map insertion. In the explicit
+true-pose ablation, the controller may supply mapping_pose for map insertion;
+the estimated pose and uncertainty are still computed from the particle filter.
 """
 
 from __future__ import annotations
@@ -32,9 +25,12 @@ from robot.interfaces import (
     Uncertainty,
 )
 from robot.slam.localisation import ParticleFilter
+from robot.slam.registration import ScanRegistration
 from robot.slam.mapping import OccupancyGridMapper
-from robot.slam.uncertainty import summarise_particles
-
+from robot.slam.uncertainty import (
+    OdometryCovarianceTracker,
+    summarise_particles,
+)
 
 # robot/slam/slam.py -> project root
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,8 +54,15 @@ class Slam(SlamModule):
             init_pose=self.pose,
         )
 
+        self.registration = ScanRegistration()
+        self.tracking_ok = True
+        self.match_rmse = 0.
+        self.match_inliers = 1.
         self.distance = 0.0
         self.last_covariance = None
+        # Independent dead-reckoning covariance; not collapsed by PF resampling.
+        self.motion_uncertainty = OdometryCovarianceTracker()
+        self.motion_covariance = self.motion_uncertainty.covariance.copy()
 
         # Keep Bhavan's estimates for optional debugging/comparison. The final
         # SlamOutput pose/uncertainty are summarised by Kangbo's module below.
@@ -73,6 +76,7 @@ class Slam(SlamModule):
         self.next_log_s = 0.0
         self.log_every_s = float(getattr(cfg, "LOG_EVERY_S", 5.0))
 
+        # Trajectory file logger: results/slam_trajectory.csv
         self.log_path = ROOT / "results" / "slam_trajectory.csv"
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log_file = None
@@ -87,6 +91,7 @@ class Slam(SlamModule):
             "heading_std_rad",
             "n_eff",
             "scan_match_quality",
+            "odometry_position_std_m",
         ]
         try:
             self.log_file = self.log_path.open("w", newline="", encoding="utf-8")
@@ -120,34 +125,23 @@ class Slam(SlamModule):
             particles: array with shape (N, 3), columns [x, y, theta]
             weights:   array with shape (N,), non-negative probabilities
 
-        This method is also kept as a direct test hook for Kangbo's weighted
-        particle mapper. The particle filter's own update() calls it through
-        Slam.update() during the normal Webots run.
+        Kept as an isolated contract test hook for the weighted mapper.
+        Runtime update() inserts each accepted registered scan only once.
         """
         self.pose, uncertainty, self.last_covariance = summarise_particles(
             particles,
             weights,
             scan_match_quality=scan_match_quality,
         )
-
-        # Use ground-truth pose for mapping in True-pose mode.
-        # Otherwise, retain weighted particle mapping.
         if mapping_pose is None:
-            self.map = self.mapper.update_with_particles(
-                scan,
-                particles,
-                weights,
-            )
+            self.map = self.mapper.update_with_particles(scan, particles, weights)
         else:
-            self.map = self.mapper.update(
-                scan,
-                mapping_pose,
-            )
+            self.map = self.mapper.update(scan, mapping_pose)
         return SlamOutput(
             pose=self.pose,
             map=self.map,
             uncertainty=uncertainty,
-            )
+        )
 
     def _log_status(self, output: SlamOutput) -> None:
         """Print periodic status and append the trajectory CSV row."""
@@ -179,10 +173,15 @@ class Slam(SlamModule):
                         "heading_std_rad": round(uncertainty.heading_std, 4),
                         "n_eff": round(uncertainty.effective_particles, 1),
                         "scan_match_quality": (
-                            round(uncertainty.scan_match_quality, 4)
+                            round(uncertainty.scan_match_quality, 6)
                             if uncertainty.scan_match_quality is not None
-                            else None
-                            ),
+                            else ""
+                        ),
+                        "odometry_position_std_m": (
+                            round(uncertainty.odometry_position_std, 6)
+                            if uncertainty.odometry_position_std is not None
+                            else ""
+                        ),
                     }
                 )
                 # 降低强制刷盘频率，避免 I/O 阻塞 Webots 主循环
@@ -192,66 +191,54 @@ class Slam(SlamModule):
                 print(f"[SLAM][WARNING] Could not write trajectory row: {exc}")
                 self.writer = None
 
-    def update(
-            self,
-            odom: OdometryDelta,
-            scan: LidarScan,
-            mapping_pose: Optional[Pose] = None,
-            ) -> SlamOutput:
-        "Run particle-filter localisation and update the occupancy map."""
+    def update(self, odom: OdometryDelta, scan: LidarScan,
+            mapping_pose: Optional[Pose] = None) -> SlamOutput:
+        """Run one PF localisation step followed by throttled occupancy-map update.
+
+        The optional mapping_pose supports the explicit true-pose mapping ablation.
+        """
         self.step += 1
         self.sim_time_s += self.dt
         self.distance += abs(float(odom.forward))
-        
-        # 1. Run particle-filter localisation.
-        self.last_localiser_pose, self.last_localiser_uncertainty = (
-            self.localiser.update(odom, scan, self.map)
-            )
-        # Get scan matching quality.
+        self.motion_covariance = self.motion_uncertainty.predict(
+            self.pose, odom, self.localiser.alpha
+        )
+
+        # Wheel prediction alone never commits observations to the global map.
+        self.registration.predict(odom)
+        self.localiser.update(odom, scan, self.map)
+        map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
+        if self.step == 1 or self.step % map_interval == 0:
+            alignment = self.registration.align(scan)
+            self.tracking_ok = alignment.accepted
+            self.match_rmse = alignment.rmse
+            self.match_inliers = alignment.inlier_ratio
+            if alignment.accepted:
+                self.localiser.observe_alignment(alignment.pose, alignment.covariance)
+                # One registered pose per scan: integrating alternative particle
+                # poses into a shared map paints multiple copies of the same wall.
+                if mapping_pose is None:
+                    self.map = self.mapper.update(scan, alignment.pose)
+            # True-pose runs build the map from the true position instead.
+            if mapping_pose is not None:
+                self.map = self.mapper.update(scan, mapping_pose)
         scan_match_quality = getattr(
             self.localiser,
             "last_scan_match_quality",
             None,
-            )
+        )
+        self.pose, uncertainty, self.last_covariance = summarise_particles(
+            self.localiser.particles,
+            self.localiser.weights,
+            scan_match_quality=scan_match_quality,
+            motion_covariance=self.motion_covariance,
+        )
+        self.last_localiser_pose = self.pose
+        self.last_localiser_uncertainty = uncertainty
+        output = SlamOutput(self.pose, self.map, uncertainty)
 
-        # 2. Update the map at the configured interval.
-        map_interval = max(
-            1,
-            int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)),
-            )
-
-        if self.step == 1 or self.step % map_interval == 0:
-
-            output = self.update_with_particles(
-                self.localiser.particles,
-                self.localiser.weights,
-                scan,
-                scan_match_quality=scan_match_quality,
-                mapping_pose=mapping_pose,
-            )
-
-        else:
-
-            self.pose, uncertainty, self.last_covariance = (
-                summarise_particles(
-                    self.localiser.particles,
-                    self.localiser.weights,
-                    scan_match_quality=scan_match_quality,
-                )
-            )
-
-            output = SlamOutput(
-                pose=self.pose,
-                map=self.map,
-                uncertainty=uncertainty,
-            )
-
-        # 3. Log status.
         self._log_status(output)
-
         return output
-
-    
 
     def close(self) -> None:
         """Flush and close the optional trajectory log file."""
