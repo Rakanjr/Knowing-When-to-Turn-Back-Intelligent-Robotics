@@ -123,9 +123,9 @@ BATTERY_CAPACITY = 100.0
 DRAIN_PER_METRE = 0.875  # plain number: the battery test tool can't read a formula
 DRAIN_PER_SECOND = 0.01
 
-FIXED_RESERVE = 5.0             # baseline: always keep this much spare
-UNCERTAINTY_BASE_RESERVE = 2.0  # ours: reserve = base + gain * position_std
-UNCERTAINTY_GAIN = 10.0         # extra reserve per metre of position spread
+FIXED_RESERVE = 3.0             # baseline: always keep this much spare
+UNCERTAINTY_BASE_RESERVE = 3.5  # ours: reserve = base + gain * position_std
+UNCERTAINTY_GAIN = 5.0         # extra reserve per metre of position spread
 
 # --------------------------------------------------------------------------
 # Office presets (Abdullah), from the proposal

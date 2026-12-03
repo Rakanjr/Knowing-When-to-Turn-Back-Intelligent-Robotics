@@ -142,6 +142,8 @@ class Controller(ControlModule):
         self._spin_turned = 0.0      # total turn in _spin_history
         self._avoiding = False
         self._avoid_direction = 1.0  # +1 is left, -1 is right.
+        self._blocked = False        # something within OBSTACLE_STOP_M in the strip ahead
+        self._blocked_steps = 0
 
     def _clearance_side(self, scan: LidarScan) -> float:
         """Prefer the side with more space; keep direction on ties."""
@@ -176,16 +178,16 @@ class Controller(ControlModule):
             first = self._spin_history[0]
             if (self._spin_turned > cfg.STUCK_SPIN_TURN_RAD
                     and math.hypot(pose.x - first[0], pose.y - first[1]) < cfg.STUCK_SPIN_DISTANCE_M):
-                behind = closest_in_sector(scan, math.pi, math.pi / 4.)
-                self._reversing = behind > cfg.OBSTACLE_STOP_M + cfg.STUCK_REVERSE_M
-                self._avoid_direction = self._clearance_side(scan)
-                self.recovery_started = True
-                self._recovery_steps = cfg.RECOVERY_TURN_STEPS
-                self._spin_history.clear()
-                self._spin_turned = 0.
-                self._motion_history.clear()
-                return to_wheel_speeds(-cfg.CRUISE_SPEED_MPS / 2., 0.) if self._reversing \
-                    else to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
+                return self._back_away(scan)
+        # Facing the path with something right in front: it turns a little each way
+        # for ever, too little for the check above and with no forward speed for the one below.
+        # Only if it hasn't moved: squeezing slowly through a doorway also counts as blocked.
+        self._blocked_steps = self._blocked_steps + 1 if self._blocked else 0
+        if (self._blocked_steps >= cfg.STUCK_WINDOW_STEPS
+                and len(self._motion_history) == cfg.STUCK_WINDOW_STEPS
+                and math.hypot(pose.x - self._motion_history[0][0],
+                               pose.y - self._motion_history[0][1]) < cfg.STUCK_DISTANCE_M):
+            return self._back_away(scan)
         if len(self._motion_history) == cfg.STUCK_WINDOW_STEPS:
             first = self._motion_history[0]
             progress = math.hypot(pose.x - first[0], pose.y - first[1])
@@ -199,8 +201,23 @@ class Controller(ControlModule):
                 return to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
         return speeds
 
+    def _back_away(self, scan: LidarScan) -> WheelSpeeds:
+        """Start a recovery: reverse if there is room behind, otherwise turn to the clearer side."""
+        behind = closest_in_sector(scan, math.pi, math.pi / 4.)
+        self._reversing = behind > cfg.OBSTACLE_STOP_M + cfg.STUCK_REVERSE_M
+        self._avoid_direction = self._clearance_side(scan)
+        self.recovery_started = True
+        self._recovery_steps = cfg.RECOVERY_TURN_STEPS
+        self._spin_history.clear()
+        self._spin_turned = 0.
+        self._motion_history.clear()
+        self._blocked_steps = 0
+        return to_wheel_speeds(-cfg.CRUISE_SPEED_MPS / 2., 0.) if self._reversing \
+            else to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
+
     def _follow_path(self, pose: Pose, path: Path, scan: LidarScan) -> WheelSpeeds:
         """Return safe wheel angular velocities for the next timestep."""
+        self._blocked = False
         if path:
             return self._follow_planned_path(pose, path, scan)
         front = closest_ahead(scan)
@@ -247,6 +264,7 @@ class Controller(ControlModule):
         final_distance = math.hypot(goal_x - pose.x, goal_y - pose.y)
         if final_distance <= cfg.WAYPOINT_REACHED_M:
             return WheelSpeeds(left=0.0, right=0.0)
+        self._blocked = front <= cfg.OBSTACLE_STOP_M
 
         target = pure_pursuit_target(pose, path)
         tx, ty = target
