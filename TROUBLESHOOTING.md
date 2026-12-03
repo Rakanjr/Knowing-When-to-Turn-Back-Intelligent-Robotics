@@ -46,6 +46,23 @@ real to react to.
 | Final code, before the last controller fix (ours) | Time limit: stuck turning on the spot next to walls |
 | **Final code (ours)** | **Docked 0.196 m from the charger, 33% mapped, never stuck** |
 
+### Docking fix and freeze for tuning (3 Dec)
+
+Two more SLAM fixes, then the same 8 runs (seed 101: small, medium, large and large with
+60% battery, for the baseline with a fixed reserve of 4.5 and ours with 3.5 + 5 x uncertainty):
+
+| | Before these fixes | After |
+|---|---|---|
+| Really docked | 7 of 8 | **8 of 8** |
+| Docked in the wrong place | 1 (0.31 m away) | **0** |
+| Distance from the charger | 0.200-0.307 m | 0.201-0.204 m |
+| Tracking lost, stuck or recovery needed | once (briefly) | never |
+| Area mapped (average) | 51.6-52.0% | 50.2% |
+
+This version is frozen as the tag `tuning-freeze-1` for reserve tuning. Runs vary a little
+between repeats (tiny differences in Webots' lidar grow into different paths), so each
+setting should be repeated 2-3 times; the small office never tests the reserve.
+
 ## What changed
 
 **SLAM** (`robot/slam/registration.py`, `robot/slam/slam.py`)
@@ -58,6 +75,11 @@ real to react to.
   correction (returning to a mapped area) is only accepted if 3 matches in a row agree and it
   fits within the uncertainty.
 - No new keyframe is saved where one already exists, so older, more accurate scans are reused.
+- Near the charger, the scan is also matched against the very first scan (taken on the charger
+  before any drift), so the robot doesn't dock in the wrong place. It only corrects when the
+  match is good, clear and repeated three times.
+- Every match starts from the particle filter's estimate, so a separate wheel-only track can't
+  drift away and drag the estimate with it. Loop-closure corrections are capped at 1 m.
 - The reported uncertainty grows with driving and only shrinks when the robot recognises a
   place it mapped with more certainty.
 - About 2.5x faster.
@@ -80,8 +102,8 @@ real to react to.
 
 ## Still to know
 
-- The final code has not had a full 20-office test yet: the last controller fix was checked
-  on 3 large-office runs. True-pose mode has not been run since these changes.
+- The frozen code has been run on seed 101 only (8 runs). True-pose mode has not been run
+  since these changes.
 - Medium seed 102 still drifts up to about 1 m in a narrow corridor.
 - In the hardest runs the uncertainty is still lower than the real error.
 - The same seed can give different results, so repeat runs where possible.
