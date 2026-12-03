@@ -33,7 +33,7 @@ from controller import Supervisor  # noqa: E402  (provided by Webots)
 
 from robot import config as cfg  # noqa: E402
 from robot.interfaces import (  # noqa: E402
-    BatteryState, LidarScan, Pose, RunResult, WheelSpeeds,
+    BatteryState, LidarScan, Pose, RunResult, Uncertainty, WheelSpeeds,
 )
 from robot.battery.battery import Battery  # noqa: E402
 from robot.control.controller import Controller  # noqa: E402
@@ -382,7 +382,9 @@ def main() -> None:
             equivalent_wheel_travel(odom),
             dt,
             energy_route_m,
-            estimate.uncertainty,
+            # True-pose runs know exactly where they are: no position uncertainty,
+            # so the reserve is just the base (separates reserve failures from SLAM ones).
+            Uncertainty(0.0, 0.0, cfg.NUM_PARTICLES) if cfg.USE_TRUE_POSE else estimate.uncertainty,
             pose
         )
 
