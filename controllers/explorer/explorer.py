@@ -20,6 +20,7 @@ to the import path to reach the `robot` package.
 import argparse
 import csv
 import math
+import os
 import sys
 from pathlib import Path as FilePath
 from datetime import datetime
@@ -33,11 +34,13 @@ from controller import Supervisor  # noqa: E402  (provided by Webots)
 
 from robot import config as cfg  # noqa: E402
 from robot.interfaces import (  # noqa: E402
-    BatteryState, LidarScan, Pose, RunResult, WheelSpeeds,
+    BatteryState, LidarScan, Pose, RunResult, WheelSpeeds, OdometryDelta, wrap_angle,
 )
 from robot.battery.battery import Battery  # noqa: E402
 from robot.control.controller import Controller  # noqa: E402
 from robot.control.route_guard import ReturnRouteGuard
+from robot.control.tracking_recovery import TrackingRecovery
+from robot.control.inertial import InertialHeading
 from robot.control.energy import equivalent_wheel_travel
 from robot.control.odometry import Odometry  # noqa: E402
 from robot.planning.planner import Planner  # noqa: E402
@@ -76,7 +79,9 @@ def beam_angles(n: int, fov: float) -> np.ndarray:
 
 def read_scan(lidar, angles: np.ndarray) -> LidarScan:
     ranges = np.asarray(lidar.getRangeImage(), dtype=float)
-    ranges[~np.isfinite(ranges)] = math.inf
+    # Positive infinity is a valid no-return measurement. NaN/-inf are
+    # unreadable data and must not authorise free-space clearing or reversing.
+    ranges[np.isneginf(ranges)] = math.nan
     return LidarScan(ranges=ranges, angles=angles,
                      min_range=lidar.getMinRange(), max_range=lidar.getMaxRange())
 
@@ -113,6 +118,11 @@ def save_result(result: RunResult) -> None:
 # --------------------------------------------------------------------------
 # Main loop
 # --------------------------------------------------------------------------
+
+def make_run_id(preset, seed, pose_source):
+    """Concurrent simulator instances must never share diagnostic files."""
+    return f"{preset}_seed{seed}_" + datetime.now().strftime("%Y%m%d_%H%M%S_%f") + f"_{os.getpid()}_{pose_source}"
+
 
 def main() -> None:
     parser = argparse.ArgumentParser()
@@ -157,10 +167,18 @@ def main() -> None:
     lidar.enable(timestep_ms)
     angles = beam_angles(lidar.getHorizontalResolution(), lidar.getFov())
 
+    gyro = robot.getDevice(cfg.GYRO_NAME) if cfg.USE_GYRO else None
+    inertial = InertialHeading() if gyro is not None else None
+    if gyro is not None:
+        gyro.enable(timestep_ms)
+    print(f"[explorer] onboard_gyro={gyro is not None}")
+
     self_node = robot.getSelf()
     if cfg.USE_TRUE_POSE and self_node is None:
         raise RuntimeError("USE_TRUE_POSE needs `supervisor TRUE` on the robot in the world file.")
 
+    run_id = make_run_id(cfg.PRESET, cfg.SEED, args.pose_source)
+    cfg.SLAM_RUN_ID = run_id
     odometry = Odometry()
     slam = Slam()
 
@@ -174,7 +192,6 @@ def main() -> None:
             "in the Webots robot model."
         )
 
-    run_id = datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + args.pose_source
 
     quality_log_path = (
         ROOT / "results" /
@@ -204,6 +221,8 @@ def main() -> None:
         "wheel_forward_m", "wheel_rotation_rad",
         "registered_x", "registered_y", "registered_theta", "battery_wheel_travel_m",
         "tracking_ok", "match_rmse_m", "match_inlier_ratio",
+        "match_reason", "recovery_phase", "recovery_elapsed_s",
+        "gyro_heading_rad", "gyro_valid", "gyro_heading_used", "slam_rotation_rad",
     ]
 
     quality_writer = csv.DictWriter(
@@ -237,6 +256,7 @@ def main() -> None:
     battery = Battery()
     control = Controller()
     route_guard = ReturnRouteGuard()
+    tracking_recovery = TrackingRecovery()
 
     # One step so the encoders and lidar have their first readings.
     robot.step(timestep_ms)
@@ -254,7 +274,7 @@ def main() -> None:
     error_sum, error_count = 0.0, 0
     next_log = 0.0
     next_view = 0.0
-    recorded_ranges, recorded_odometry = [], []
+    recorded_ranges, recorded_odometry, recorded_gyro, recorded_wheels = [], [], [], []
     outcome = "timeout"
 
     while robot.step(timestep_ms) != -1:
@@ -264,15 +284,24 @@ def main() -> None:
         # 1-2. Sensors and odometry
         odom = odometry.update(left_encoder.getValue(), right_encoder.getValue())
         scan = read_scan(lidar, angles)
+        slam_odom = odom
+        if inertial is not None:
+            inertial.update(gyro.getValues(), dt, odom.rotation)
+            if inertial.valid and inertial.requires_reanchor and slam.tracking_ok:
+                inertial.reanchor(wrap_angle(slam.registration.pose.theta + inertial.rotation))
+            slam.observe_inertial_heading(inertial.heading if inertial.valid and not inertial.requires_reanchor else math.nan)
+            slam_odom = OdometryDelta(odom.forward, inertial.rotation)
         if args.record_scans:
             recorded_ranges.append(scan.ranges.astype(np.float32))
-            recorded_odometry.append((odom.forward, odom.rotation))
+            recorded_odometry.append((slam_odom.forward, slam_odom.rotation))
+            recorded_wheels.append((odom.forward, odom.rotation))
+            recorded_gyro.append(inertial.heading if inertial is not None and inertial.valid and not inertial.requires_reanchor else math.nan)
         
 
         # 3. SLAM
         # The true pose is only logged, unless this is a true-pose run.
         true_pose = read_true_pose(self_node) if self_node is not None else None
-        estimate = slam.update(odom, scan,
+        estimate = slam.update(slam_odom, scan,
                                mapping_pose=true_pose if cfg.USE_TRUE_POSE else None)
 
         if map_viewer is not None and t >= next_view:
@@ -320,7 +349,7 @@ def main() -> None:
 
 
         # 4. Planner
-        if plan is None or step % cfg.PLAN_EVERY_STEPS == 0:
+        if plan is None or (step % cfg.PLAN_EVERY_STEPS == 0 and (slam.tracking_ok or cfg.USE_TRUE_POSE)):
             plan = planner.update(estimate.map, pose)
 
         # 5. Battery
@@ -340,6 +369,13 @@ def main() -> None:
             "tracking_ok": slam.tracking_ok,
             "match_rmse_m": slam.match_rmse,
             "match_inlier_ratio": slam.match_inliers,
+            "match_reason": slam.last_alignment.reason if slam.last_alignment else "initialising",
+            "recovery_phase": tracking_recovery.phase,
+            "recovery_elapsed_s": tracking_recovery.elapsed,
+            "gyro_heading_rad": inertial.heading if inertial is not None else "",
+            "gyro_valid": inertial.valid if inertial is not None else False,
+            "gyro_heading_used": inertial is not None and inertial.valid and not inertial.requires_reanchor,
+            "slam_rotation_rad": slam_odom.rotation,
 
             "est_x": round(estimate.pose.x, 5),
             "est_y": round(estimate.pose.y, 5),
@@ -376,6 +412,18 @@ def main() -> None:
         if plan.exploration_done and battery.state == BatteryState.EXPLORE:
             battery.state = BatteryState.RETURN
         energy_route_m = route_guard.update(plan.route_home_m, moved, dt)
+        navigation_ready = (slam.tracking_ok or cfg.USE_TRUE_POSE) and not route_guard.waiting
+        recovery_command = tracking_recovery.update(
+            navigation_ready, slam_odom, scan, dt, slam.registration.calls,
+            battery.level, battery.reserve(estimate.uncertainty), slam.registration.trusted_pose,
+            slam.registration.pose, slam.registration.last_observable_pose,
+            inertial is not None and inertial.valid and not inertial.requires_reanchor)
+        if tracking_recovery.just_recovered:
+            control.reset_after_tracking_recovery()
+            planner.defer_target()
+            plan = planner.update(estimate.map, pose)
+        if tracking_recovery.request_return and battery.state == BatteryState.EXPLORE:
+            battery.state = BatteryState.RETURN
         battery.set_return_path(pose, plan.path_home)
         status = battery.update(
             equivalent_wheel_travel(odom),
@@ -384,6 +432,11 @@ def main() -> None:
             estimate.uncertainty,
             pose
         )
+
+        # An untrusted location cannot confirm physical docking.
+        if (not navigation_ready or tracking_recovery.phase != "tracking") and status.state == BatteryState.DOCKED:
+            battery.state = BatteryState.RETURN
+            status.state = BatteryState.RETURN
 
         # 6. Choose a path and drive it
         if status.state == BatteryState.EXPLORE:
@@ -396,9 +449,8 @@ def main() -> None:
 
         if status.state in (BatteryState.DOCKED, BatteryState.DEAD):
             speeds = WheelSpeeds(0.0, 0.0)
-        elif (not slam.tracking_ok and not cfg.USE_TRUE_POSE) or route_guard.waiting or (status.state == BatteryState.RETURN and not path):
-            from robot.control.controller import to_wheel_speeds
-            speeds = to_wheel_speeds(0., cfg.MAX_TURN_RATE)
+        elif recovery_command is not None:
+            speeds = clip_speeds(recovery_command)
         else:
             speeds = clip_speeds(control.update(pose, path, scan))
 
@@ -409,13 +461,20 @@ def main() -> None:
         left_motor.setVelocity(speeds.left)
         right_motor.setVelocity(speeds.right)
 
+        if tracking_recovery.exhausted:
+            outcome = "tracking_lost" if not slam.tracking_ok else "route_lost"
+            print(f"[recovery] stopped: {tracking_recovery.reason}; battery={status.level:.2f}")
+            break
+
         if t >= next_log:
             print(f"[explorer] t={t:7.1f}s  state={status.state.value:7s}  "
                   f"battery={status.level:6.1f}  reserve={status.reserve:5.1f}  "
                   f"pose=({pose.x:+.2f}, {pose.y:+.2f}, {math.degrees(pose.theta):+.0f} deg)  "
                   f"home={plan.route_home_m:.1f} m "
                   f"target={planner.target} recovery={control.recovery_started} rescan={route_guard.waiting} "
-                  f"tracking={slam.tracking_ok} match_rmse={slam.match_rmse:.3f}m")
+                  f"tracking={slam.tracking_ok} match_rmse={slam.match_rmse:.3f}m "
+                  f"match_reason={slam.last_alignment.reason if slam.last_alignment else 'initialising'} "
+                  f"recovery_phase={tracking_recovery.phase}")
             if comparison is not None:
                 np.savez(comparison.directory / "latest_scan.npz",
                          ranges=scan.ranges, angles=scan.angles,
@@ -449,6 +508,7 @@ def main() -> None:
         np.savez_compressed(ROOT / "results" / f"sensor_recording_{run_id}.npz",
                             ranges=np.asarray(recorded_ranges), angles=angles,
                             odometry=np.asarray(recorded_odometry),
+                            wheel_odometry=np.asarray(recorded_wheels), gyro_heading=np.asarray(recorded_gyro),
                             min_range=scan.min_range, max_range=scan.max_range, dt=dt)
 
     # Close the ground-truth experiment CSV.

@@ -54,6 +54,7 @@ class Slam(SlamModule):
         self.tracking_ok = True
         self.match_rmse = 0.
         self.match_inliers = 1.
+        self.last_alignment = None
         self.distance = 0.0
         self.last_covariance = None
 
@@ -70,7 +71,8 @@ class Slam(SlamModule):
         self.log_every_s = float(getattr(cfg, "LOG_EVERY_S", 5.0))
 
         # Trajectory file logger: results/slam_trajectory.csv
-        self.log_path = ROOT / "results" / "slam_trajectory.csv"
+        run_id = getattr(cfg, "SLAM_RUN_ID", "")
+        self.log_path = ROOT / "results" / (f"slam_trajectory_{run_id}.csv" if run_id else "slam_trajectory.csv")
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log_file = None
         self.writer = None
@@ -96,11 +98,29 @@ class Slam(SlamModule):
             self.writer = None
             print(f"[SLAM][WARNING] Could not open trajectory log: {exc}")
 
+        self.match_log = None
+        self.match_writer = None
+        try:
+            match_path = ROOT / "results" / (f"registration_matches_{run_id}.csv" if run_id else "registration_matches.csv")
+            self.match_log = match_path.open("w", newline="", encoding="utf-8")
+            self.match_writer = csv.DictWriter(self.match_log, fieldnames=[
+                "time_s", "accepted", "reason", "mode", "rmse_m", "inlier_ratio",
+                "shift_m", "turn_rad", "points", "references", "condition", "geometry_ratio", "point_rmse_m", "confirmations",
+                "max_shift_m", "max_turn_rad", "min_overlap", "max_rmse_m",
+                "predicted_x", "predicted_y", "predicted_theta", "candidate_x", "candidate_y", "candidate_theta"])
+            self.match_writer.writeheader()
+        except OSError as exc:
+            print(f"[SLAM][WARNING] Match log unavailable: {exc}")
+
         print(
             f"[SLAM] ParticleFilter active with {cfg.NUM_PARTICLES} particles "
             f"at ({self.pose.x:.2f}, {self.pose.y:.2f}); "
             f"trajectory log: {self.log_path}"
         )
+
+    def observe_inertial_heading(self, heading):
+        """Optional heading integrated from the onboard gyro, never true pose."""
+        self.registration.inertial_heading = float(heading) if math.isfinite(heading) else None
 
     def update_with_particles(
         self,
@@ -181,7 +201,25 @@ class Slam(SlamModule):
         self.localiser.update(odom, scan, self.map)
         map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
         if self.step == 1 or self.step % map_interval == 0:
+            predicted = self.registration.pose
             alignment = self.registration.align(scan)
+            self.last_alignment = alignment
+            if self.match_writer is not None:
+                candidate = alignment.candidate_pose or alignment.pose
+                self.match_writer.writerow({
+                    "time_s": self.sim_time_s, "accepted": alignment.accepted,
+                    "reason": alignment.reason, "mode": alignment.mode,
+                    "rmse_m": alignment.rmse, "inlier_ratio": alignment.inlier_ratio,
+                    "shift_m": alignment.shift_m, "turn_rad": alignment.turn_rad,
+                    "points": alignment.points, "references": alignment.references,
+                    "condition": alignment.condition, "geometry_ratio": alignment.geometry_ratio,
+                    "point_rmse_m": alignment.point_rmse, "confirmations": alignment.confirmations,
+                    "max_shift_m": cfg.REG_MAX_SHIFT_M, "max_turn_rad": cfg.REG_MAX_TURN_RAD,
+                    "min_overlap": cfg.REG_MIN_INLIER_RATIO, "max_rmse_m": cfg.REG_MAX_RMSE_M,
+                    "predicted_x": predicted.x, "predicted_y": predicted.y, "predicted_theta": predicted.theta,
+                    "candidate_x": candidate.x, "candidate_y": candidate.y, "candidate_theta": candidate.theta})
+                if not alignment.accepted or self.step % 100 == 0:
+                    self.match_log.flush()
             self.tracking_ok = alignment.accepted
             self.match_rmse = alignment.rmse
             self.match_inliers = alignment.inlier_ratio
@@ -205,6 +243,8 @@ class Slam(SlamModule):
 
     def close(self) -> None:
         """Flush and close the optional trajectory log file."""
+        if self.match_log is not None and not self.match_log.closed:
+            self.match_log.close()
         if self.log_file is not None and not self.log_file.closed:
             self.log_file.flush()
             self.log_file.close()

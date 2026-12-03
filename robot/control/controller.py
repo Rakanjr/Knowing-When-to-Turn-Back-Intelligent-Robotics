@@ -124,6 +124,13 @@ class Controller(ControlModule):
         self._avoiding = False
         self._avoid_direction = 1.0  # +1 is left, -1 is right.
 
+    def reset_after_tracking_recovery(self):
+        """Do not reuse stale avoidance/progress history after relocalisation."""
+        self._motion_history.clear()
+        self._recovery_steps = 0
+        self.recovery_started = False
+        self._avoiding = False
+
     def _clearance_side(self, scan: LidarScan) -> float:
         """Prefer the side with more space; keep direction on ties."""
         left = closest_in_sector(scan, math.pi / 2.0, math.pi / 4.0)
