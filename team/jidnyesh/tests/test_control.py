@@ -90,6 +90,26 @@ class ControllerTests(unittest.TestCase):
         c = Controller().update(Pose(0, 0, 0), [(3, 0)], scan(front=0.12))
         self.assertAlmostEqual(c.left, -c.right)
 
+    def test_wall_right_beside_the_robot_does_not_stop_it(self):
+        # A wall 14 cm to the left, parallel to the path: not in the robot's way.
+        angles = np.linspace(-math.pi, math.pi, 360, endpoint=False)
+        sines = np.sin(angles)
+        ranges = np.full(360, math.inf)
+        ranges[sines > 0.05] = 0.14 / sines[sines > 0.05]
+        ranges[ranges > 3.5] = math.inf
+        c = Controller().update(Pose(0, 0, 0), [(0, 0), (2, 0)], LidarScan(ranges, angles, 0.12, 3.5))
+        self.assertGreater(c.left + c.right, 0)
+
+    def test_turning_on_the_spot_without_moving_backs_away(self):
+        controller = Controller()
+        for step in range(cfg.STUCK_SPIN_STEPS + 1):
+            c = controller.update(Pose(0, 0, 0.05 * step), [(2, 0)], scan(front=0.12))
+            if controller.recovery_started:
+                break
+        self.assertTrue(controller.recovery_started)
+        self.assertLess(c.left, 0)
+        self.assertAlmostEqual(c.left, c.right)
+
     def test_open_left_prefers_left(self):
         c = Controller().update(Pose(0, 0, 0), [], scan(front=0.1, left=3.0, right=0.25))
         self.assertGreater(c.right, c.left)

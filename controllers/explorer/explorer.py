@@ -256,6 +256,7 @@ def main() -> None:
     next_view = 0.0
     recorded_ranges, recorded_odometry = [], []
     outcome = "timeout"
+    lost_s = 0.0  # how long SLAM tracking has been lost
 
     while robot.step(timestep_ms) != -1:
         step += 1
@@ -390,13 +391,19 @@ def main() -> None:
             # DECIDE: when nothing is left to explore, go home early.
             path = plan.path_home if plan.exploration_done else plan.path_to_frontier
         elif status.state == BatteryState.RETURN:
-            path = plan.path_home
+            # No route home on the map (SLAM drift can wall it off): head straight
+            # for the charger and let obstacle avoidance steer, rather than stop.
+            path = plan.path_home or [(cfg.CHARGER_X, cfg.CHARGER_Y)]
         else:
             path = []
 
+        # Tracking lost: rotate in place for a fresh view, but only briefly. The
+        # wheels are accurate to about 1%, so after that it carries on with them
+        # while scan matching keeps trying to recover.
+        lost_s = lost_s + dt if not slam.tracking_ok and not cfg.USE_TRUE_POSE else 0.0
         if status.state in (BatteryState.DOCKED, BatteryState.DEAD):
             speeds = WheelSpeeds(0.0, 0.0)
-        elif (not slam.tracking_ok and not cfg.USE_TRUE_POSE) or route_guard.waiting or (status.state == BatteryState.RETURN and not path):
+        elif 0.0 < lost_s <= cfg.TRACKING_RESCAN_S or route_guard.waiting:
             from robot.control.controller import to_wheel_speeds
             speeds = to_wheel_speeds(0., cfg.MAX_TURN_RATE)
         else:

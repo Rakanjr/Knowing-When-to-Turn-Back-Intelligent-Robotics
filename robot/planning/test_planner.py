@@ -123,6 +123,45 @@ drift.grid[sr0:sr1, sc0:sc1] = 1.0
 out = p.update(drift, Pose(2.0, 0.0, 0.0))
 assert out.path_home == [] and math.isinf(out.route_home_m), "never goes through a wall"
 
+# 11. A doorway seen from far away at an angle looks too narrow to drive through,
+#     with free floor mapped beyond it: go and look from nearby instead of finishing,
+#     and still finish (without visiting the same place twice) if it never opens up.
+narrow = room()                                   # 1 m door in the right wall, y -0.5..0.5
+nr0, nc = narrow.world_to_cell(3.0, -0.5)
+nr1, _ = narrow.world_to_cell(3.0, 0.4)
+narrow.grid[nr0:nr1, nc] = 1.0                    # only a 10 cm gap is left at the top
+br0, bc0 = narrow.world_to_cell(3.1, -1.0)       # starts clear of the wall's column
+br1, bc1 = narrow.world_to_cell(4.5, 1.0)
+narrow.grid[br0:br1, bc0:bc1] = 0.0               # the floor seen through the gap
+p = Planner()
+pose = Pose(0.0, 0.0, 0.0)
+looked = []
+for _ in range(20):
+    out = p.update(narrow, pose)
+    if out.exploration_done:
+        break
+    looked.append(out.path_to_frontier[-1])
+    pose = Pose(*looked[-1], 0.0)
+assert looked and looked[0][0] < 3.0, "goes for a closer look from inside the room"
+assert out.exploration_done and len(looked) <= 6, "finishes if the doorway never opens up"
+assert len(set(looked)) == len(looked), "never sent back to the same spot"
+print(f"narrow doorway: looked from {len(looked)} spots, then done")
+
+# 12. The robot never gets closer to its target (e.g. turning back and forth in
+#     front of an obstacle): give up on it for a while, then for good.
+p = Planner()
+targets = []
+for _ in range(2000):
+    out = p.update(room(), Pose(0.0, 0.0, 0.0))
+    targets.append(p.target)
+    if out.exploration_done:
+        break
+first_change = next(i for i, t in enumerate(targets) if t != targets[0])
+assert cfg.FRONTIER_PROGRESS_UPDATES <= first_change <= cfg.FRONTIER_PROGRESS_UPDATES + 2, \
+    "gives up on a target after about 30 s without progress"
+assert out.exploration_done, "targets it never gets closer to are given up for good"
+print(f"no progress: gave up on the door after {len(targets)} updates")
+
 print("all planner checks passed")
 
 # Plot case 1: the planner's waypoints (dots) on the map.

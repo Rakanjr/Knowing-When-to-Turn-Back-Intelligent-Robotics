@@ -14,6 +14,8 @@ import math
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
+
 from robot import config as cfg
 from robot.interfaces import (
     LidarScan,
@@ -182,7 +184,9 @@ class Slam(SlamModule):
         map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
         if self.step == 1 or self.step % map_interval == 0:
             alignment = self.registration.align(scan)
-            self.tracking_ok = alignment.accepted
+            # Too little to match (open space) is not lost: the wheels carry on, and
+            # rotating on the spot to "rescan" would only add heading error.
+            self.tracking_ok = alignment.accepted or not alignment.informative
             self.match_rmse = alignment.rmse
             self.match_inliers = alignment.inlier_ratio
             if alignment.accepted:
@@ -196,6 +200,16 @@ class Slam(SlamModule):
                 self.map = self.mapper.update(scan, mapping_pose)
         self.pose, uncertainty, self.last_covariance = summarise_particles(
             self.localiser.particles, self.localiser.weights)
+        # The particle spread stays at about a centimetre, because every accepted
+        # alignment pulls the particles together, so it can't warn that the map
+        # itself has drifted. Report the registration's accumulated uncertainty
+        # instead: it grows with wheel motion and only comes down when the robot
+        # recognises somewhere it has been before with more certainty.
+        accumulated = self.registration.covariance
+        uncertainty = Uncertainty(
+            position_std=math.sqrt(max(float(np.trace(accumulated[:2, :2])), 0.)),
+            heading_std=math.sqrt(max(float(accumulated[2, 2]), 0.)),
+            effective_particles=uncertainty.effective_particles)
         self.last_localiser_pose = self.pose
         self.last_localiser_uncertainty = uncertainty
         output = SlamOutput(self.pose, self.map, uncertainty)
