@@ -80,6 +80,7 @@ class ScanRegistration:
         self.turned = 0.     # wheel rotation (rad) since the last accepted alignment
         self.failures = 0    # alignments rejected in a row
         self.closure = None  # (correction, times seen in a row) for a loop closure awaiting confirmation
+        self.home_seen = None  # the same, for a match against the first (charger) keyframe
         # Uncertainty of the pose in the map's frame (x, y, heading). It grows with
         # every wheel movement, and an alignment can only bring it down to the
         # uncertainty of the keyframes it matched (plus the match's own).
@@ -148,6 +149,12 @@ class ScanRegistration:
             return Alignment(predicted, True, 0., 1., floor)
         if len(points) < cfg.REG_MIN_POINTS or not self.keyframes:
             return Alignment(predicted, False, math.inf, 0., floor, informative=False)
+        home = self._home_check(points)
+        if home is not None:
+            # Use it as this step's match: matching the other keyframes here could
+            # pull the pose straight back to their drift.
+            self.pose, self.failures, self.closure = home, 0, None
+            return Alignment(home, True, 0., 1., self.covariance + floor)
         nearest_frames = sorted(self.keyframes, key=lambda frame:
                                 predicted.distance_to(frame[0].x, frame[0].y))
         frames = [frame for frame in nearest_frames[:cfg.REG_REFERENCE_FRAMES]
@@ -202,6 +209,63 @@ class ScanRegistration:
             self._remember(pose, surface, normals)
         return Alignment(self.pose, accepted, rmse, ratio, covariance)
 
+    def _home_check(self, points):
+        """Near the charger, match the scan straight against the very first one.
+
+        The first keyframe was taken on the charger before any drift, so it is
+        the best landmark there is. Other keyframes near the charger can carry
+        the drift of a later pass and all agree with each other, which leaves
+        the pose a few tens of centimetres off: enough to "dock" in the wrong
+        place. A wide search finds the match; it is used only if it is good and
+        clearly better than any other placement (a symmetric room could fit two).
+        """
+        start, reference, normals, start_cov = self.keyframes[0]
+        if self.pose.distance_to(start.x, start.y) > cfg.REG_HOME_CHECK_RADIUS_M:
+            return None
+        prior = np.array([self.pose.x, self.pose.y, self.pose.theta])
+        sample = points[::3]
+        reach, step = cfg.REG_HOME_SEARCH_M, 0.1
+        candidates = []
+        for dx in np.arange(-reach, reach + 1e-9, step):
+            for dy in np.arange(-reach, reach + 1e-9, step):
+                for dt in (-0.3, -0.15, 0., 0.15, 0.3):
+                    start_state = prior + [dx, dy, dt]
+                    moved = sample @ rotation(start_state[2]).T + start_state[:2]
+                    _, nearest = _nearest(moved, reference)
+                    candidates.append((np.mean(nearest < (cfg.REG_MAX_PAIR_M / 2) ** 2), tuple(start_state)))
+        candidates.sort(reverse=True)
+        fits = []
+        for _, start_state in candidates[:cfg.REG_RECOVERY_CANDIDATES * 2]:
+            fit = _fit(points, reference, normals, np.array(start_state), prior, np.zeros(3))
+            if fit is not None and fit.ratio >= cfg.REG_HOME_MIN_INLIER_RATIO and fit.rmse <= cfg.REG_HOME_MAX_RMSE_M:
+                fits.append(fit)
+        if not fits:
+            self.home_seen = None
+            return None
+        best = max(fits, key=lambda fit: fit.ratio)
+        if any(np.hypot(*(fit.state[:2] - best.state[:2])) > 0.15 and fit.ratio >= best.ratio - 0.03
+               for fit in fits):
+            return None   # two different placements fit about as well: don't guess
+        # The match must also explain most of the start scan: a wrong placement
+        # usually lines up with only part of it.
+        moved = points @ rotation(best.state[2]).T + best.state[:2]
+        _, back = _nearest(reference, moved)
+        if np.mean(back < cfg.REG_MAX_PAIR_M ** 2) < cfg.REG_HOME_MIN_COVERAGE:
+            self.home_seen = None
+            return None
+        # And the same correction must come out several times in a row.
+        correction = best.state - prior
+        if self.home_seen is not None and np.hypot(*(correction[:2] - self.home_seen[0][:2])) <= cfg.REG_CLOSURE_AGREE_M:
+            self.home_seen = (correction, self.home_seen[1] + 1)
+        else:
+            self.home_seen = (correction, 1)
+        if self.home_seen[1] < cfg.REG_CLOSURE_CONFIRMATIONS:
+            return None
+        noise = max(best.rmse ** 2, cfg.REG_POINT_STD_M ** 2)
+        self.covariance = start_cov + np.linalg.inv(best.scan_information + 1e-9 * np.eye(3)) * noise
+        self.travel = self.turned = 0.
+        return Pose(float(best.state[0]), float(best.state[1]), float(best.state[2]))
+
     def _turn_limit(self, heading_std):
         # Capped well below 180 degrees: a corridor or a rectangular room fits
         # almost as well turned round, and that is never a real correction.
@@ -225,7 +289,11 @@ class ScanRegistration:
         # Only a correction the accumulated uncertainty allows for: a corridor or a
         # repeated room can match consistently in a completely wrong place too.
         allowed = cfg.REG_CLOSURE_SIGMAS * np.sqrt(np.diag(self.covariance))
-        if (np.hypot(*correction[:2]) > max(cfg.REG_MAX_SHIFT_M, np.hypot(*allowed[:2]))
+        # Capped too: with a large uncertainty (after a spell without tracking), a
+        # similar-looking room further away can match consistently, and a jump to it
+        # puts the robot metres out. Real drift corrections here were under a metre.
+        if (np.hypot(*correction[:2]) > min(cfg.REG_CLOSURE_MAX_M,
+                                            max(cfg.REG_MAX_SHIFT_M, np.hypot(*allowed[:2])))
                 or abs(correction[2]) > min(cfg.REG_RECOVERY_MAX_TURN_RAD,
                                             max(cfg.REG_MAX_TURN_RAD, allowed[2]))):
             self.closure = None

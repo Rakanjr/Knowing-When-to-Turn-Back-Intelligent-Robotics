@@ -180,9 +180,17 @@ class Slam(SlamModule):
 
         # Wheel prediction alone never commits observations to the global map.
         self.registration.predict(odom)
-        self.localiser.update(odom, scan, self.map)
+        particle_pose, _ = self.localiser.update(odom, scan, self.map)
         map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
         if self.step == 1 or self.step % map_interval == 0:
+            # Start every match from the particle filter's estimate, not from a
+            # separate wheel-only track: with nothing to match for a while that track
+            # can drift metres while the particles (also scored against the map)
+            # stay right, and the next match would then drag the particles to it.
+            # Not for the very first scan: the start pose on the charger is exact,
+            # and that scan is the landmark the docking check matches against.
+            if self.registration.initialised:
+                self.registration.pose = particle_pose
             alignment = self.registration.align(scan)
             # Too little to match (open space) is not lost: the wheels carry on, and
             # rotating on the spot to "rescan" would only add heading error.

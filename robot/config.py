@@ -216,6 +216,14 @@ REG_CLOSURE_AGREE_M = 0.05
 REG_CLOSURE_AGREE_RAD = 0.03
 REG_CLOSURE_CONFIRMATIONS = 3
 REG_CLOSURE_SIGMAS = 5.0   # and only within this many std devs of the accumulated uncertainty
+REG_CLOSURE_MAX_M = 1.0    # and never more than this (wrong matches seen jumped 1.8 m and 3 m)
+# Near the charger the scan is also matched straight against the first one, taken
+# on the charger before any drift, so the robot doesn't "dock" in the wrong place.
+REG_HOME_CHECK_RADIUS_M = 1.0   # do it within this distance of the start
+REG_HOME_SEARCH_M = 0.6         # search positions this far either way
+REG_HOME_MIN_INLIER_RATIO = 0.9
+REG_HOME_MAX_RMSE_M = 0.03
+REG_HOME_MIN_COVERAGE = 0.6     # share of the first scan the match must explain
 # Reported pose uncertainty (what the adaptive reserve uses): grows with wheel
 # motion (variance per metre / per radian), and an alignment can only bring it
 # down to the uncertainty of the keyframes it matched.
