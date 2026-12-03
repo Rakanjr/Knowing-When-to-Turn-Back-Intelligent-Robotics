@@ -21,6 +21,8 @@ class Alignment:
     # False when there was too little to match (open space beyond lidar range, or
     # nothing mapped nearby yet): not a failure, just no correction this time.
     informative: bool = True
+    # True when the scan started a new keyframe in an unmapped area (see align).
+    extends: bool = False
 
 
 def rotation(theta):
@@ -180,7 +182,15 @@ class ScanRegistration:
                 fit, good = recovered, True
         if fit is None:
             # Too few returns overlap what has been mapped (a new room seen for the first time).
-            return Alignment(predicted, False, math.inf, 0., floor, informative=False)
+            # With plenty of structure in view, start a keyframe here from the current
+            # estimate: keyframes are otherwise only added after a match, so a robot in
+            # an area none of them covers could never match anything again.
+            extends = len(surface) >= cfg.REG_MIN_OVERLAP_POINTS
+            if extends:
+                count = len(self.keyframes)
+                self._remember(predicted, surface, normals)
+                extends = len(self.keyframes) > count
+            return Alignment(predicted, False, math.inf, 0., floor, informative=False, extends=extends)
         state, information, rmse, ratio, nearest, inliers = (
             fit.state, fit.information, fit.rmse, fit.ratio, fit.nearest, fit.inliers)
         pose = Pose(float(state[0]), float(state[1]), float(state[2]))

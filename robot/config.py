@@ -220,7 +220,7 @@ REG_CLOSURE_MAX_M = 1.0    # and never more than this (wrong matches seen jumped
 # Near the charger the scan is also matched straight against the first one, taken
 # on the charger before any drift, so the robot doesn't "dock" in the wrong place.
 REG_HOME_CHECK_RADIUS_M = 1.0   # do it within this distance of the start
-REG_HOME_SEARCH_M = 0.6         # search positions this far either way
+REG_HOME_SEARCH_M = 1.0         # search positions this far either way (0.6 missed a 0.9 m drift)
 REG_HOME_MIN_INLIER_RATIO = 0.9
 REG_HOME_MAX_RMSE_M = 0.03
 REG_HOME_MIN_COVERAGE = 0.6     # share of the first scan the match must explain

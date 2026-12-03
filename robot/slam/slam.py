@@ -203,6 +203,11 @@ class Slam(SlamModule):
                 # poses into a shared map paints multiple copies of the same wall.
                 if mapping_pose is None:
                     self.map = self.mapper.update(scan, alignment.pose)
+            elif alignment.extends and mapping_pose is None:
+                # A new area: nothing mapped to match yet. Map it from the current
+                # estimate so the next scans have something to match against
+                # (but don't pull the particles to this uncertain pose).
+                self.map = self.mapper.update(scan, alignment.pose)
             # True-pose runs build the map from the true position instead.
             if mapping_pose is not None:
                 self.map = self.mapper.update(scan, mapping_pose)
