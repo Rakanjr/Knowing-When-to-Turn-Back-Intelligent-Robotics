@@ -118,7 +118,10 @@ def test_missing_route_rescans_then_restores_or_times_out():
     assert guard.waiting
     assert guard.update(4.2, 0., .1) == 4.2
     assert not guard.waiting
-    assert math.isinf(guard.update(math.inf, 0., cfg.HOME_ROUTE_RESCAN_S + .1))
+    # After the rescan time it stops rotating, and the energy estimate stays the
+    # last route plus the distance driven since (it can always go back that way).
+    assert guard.update(math.inf, .1, cfg.HOME_ROUTE_RESCAN_S + .1) == 4.3
+    assert not guard.waiting
 
 
 def test_repeated_no_returns_cannot_erase_established_wall():

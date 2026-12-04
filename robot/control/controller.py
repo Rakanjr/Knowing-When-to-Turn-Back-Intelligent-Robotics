@@ -62,6 +62,22 @@ def closest_ahead(scan: LidarScan) -> float:
     return closest_in_sector(scan, 0.0, math.pi / 6.0)
 
 
+def closest_in_path(scan: LidarScan, half_width: float) -> float:
+    """Distance ahead of the robot's centre to the nearest return in a strip
+    `half_width` either side of its centre line: what it would hit driving straight.
+
+    A 30-degree cone also catches door frames beside the robot, so near a
+    doorway it keeps turning away from a gap it would fit through.
+    """
+    angles = np.asarray(scan.angles, dtype=float).ravel()
+    ranges = np.asarray(scan.ranges, dtype=float).ravel()
+    valid = np.isfinite(ranges) & np.isfinite(angles) & (ranges >= scan.min_range)
+    x = ranges[valid] * np.cos(angles[valid]) + cfg.LIDAR_OFFSET_X_M
+    y = ranges[valid] * np.sin(angles[valid]) + cfg.LIDAR_OFFSET_Y_M
+    ahead = (x > 0.0) & (np.abs(y) <= half_width)
+    return float(np.min(x[ahead])) if np.any(ahead) else float(scan.max_range)
+
+
 def pure_pursuit_target(pose: Pose, path: Path):
     """Project onto the path and return a point LOOKAHEAD_M along it.
 
@@ -121,8 +137,13 @@ class Controller(ControlModule):
         self.recovery_started = False
         self._motion_history = deque(maxlen=cfg.STUCK_WINDOW_STEPS)
         self._recovery_steps = 0
+        self._reversing = False      # recovery backs away instead of turning
+        self._spin_history = deque(maxlen=cfg.STUCK_SPIN_STEPS)   # (x, y, turn since last step)
+        self._spin_turned = 0.0      # total turn in _spin_history
         self._avoiding = False
         self._avoid_direction = 1.0  # +1 is left, -1 is right.
+        self._blocked = False        # something within OBSTACLE_STOP_M in the strip ahead
+        self._blocked_steps = 0
 
     def _clearance_side(self, scan: LidarScan) -> float:
         """Prefer the side with more space; keep direction on ties."""
@@ -141,12 +162,38 @@ class Controller(ControlModule):
         self._motion_history.append((pose.x, pose.y, forward))
         if self._recovery_steps:
             self._recovery_steps -= 1
+            if self._reversing:
+                return to_wheel_speeds(-cfg.CRUISE_SPEED_MPS / 2., 0.)
             return to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
+        # Turning on the spot without getting anywhere (squeezed against a wall,
+        # turning towards the path and back): the check below never sees it,
+        # because no forward speed is asked for. Back away from the wall instead.
+        last = self._spin_history[-1] if self._spin_history else None
+        turn = abs(wrap_angle(pose.theta - last[2])) if last else 0.
+        if len(self._spin_history) == self._spin_history.maxlen:
+            self._spin_turned -= self._spin_history[0][3]
+        self._spin_history.append((pose.x, pose.y, pose.theta, turn))
+        self._spin_turned += turn
+        if len(self._spin_history) == self._spin_history.maxlen:
+            first = self._spin_history[0]
+            if (self._spin_turned > cfg.STUCK_SPIN_TURN_RAD
+                    and math.hypot(pose.x - first[0], pose.y - first[1]) < cfg.STUCK_SPIN_DISTANCE_M):
+                return self._back_away(scan)
+        # Facing the path with something right in front: it turns a little each way
+        # for ever, too little for the check above and with no forward speed for the one below.
+        # Only if it hasn't moved: squeezing slowly through a doorway also counts as blocked.
+        self._blocked_steps = self._blocked_steps + 1 if self._blocked else 0
+        if (self._blocked_steps >= cfg.STUCK_WINDOW_STEPS
+                and len(self._motion_history) == cfg.STUCK_WINDOW_STEPS
+                and math.hypot(pose.x - self._motion_history[0][0],
+                               pose.y - self._motion_history[0][1]) < cfg.STUCK_DISTANCE_M):
+            return self._back_away(scan)
         if len(self._motion_history) == cfg.STUCK_WINDOW_STEPS:
             first = self._motion_history[0]
             progress = math.hypot(pose.x - first[0], pose.y - first[1])
             requested = sum(item[2] for item in self._motion_history) / len(self._motion_history)
             if progress < cfg.STUCK_DISTANCE_M and requested > cfg.STUCK_COMMAND_MPS:
+                self._reversing = False
                 self._avoid_direction = self._clearance_side(scan)
                 self.recovery_started = True
                 self._recovery_steps = cfg.RECOVERY_TURN_STEPS
@@ -154,8 +201,25 @@ class Controller(ControlModule):
                 return to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
         return speeds
 
+    def _back_away(self, scan: LidarScan) -> WheelSpeeds:
+        """Start a recovery: reverse if there is room behind, otherwise turn to the clearer side."""
+        behind = closest_in_sector(scan, math.pi, math.pi / 4.)
+        self._reversing = behind > cfg.OBSTACLE_STOP_M + cfg.STUCK_REVERSE_M
+        self._avoid_direction = self._clearance_side(scan)
+        self.recovery_started = True
+        self._recovery_steps = cfg.RECOVERY_TURN_STEPS
+        self._spin_history.clear()
+        self._spin_turned = 0.
+        self._motion_history.clear()
+        self._blocked_steps = 0
+        return to_wheel_speeds(-cfg.CRUISE_SPEED_MPS / 2., 0.) if self._reversing \
+            else to_wheel_speeds(0., self._avoid_direction * cfg.MAX_TURN_RATE)
+
     def _follow_path(self, pose: Pose, path: Path, scan: LidarScan) -> WheelSpeeds:
         """Return safe wheel angular velocities for the next timestep."""
+        self._blocked = False
+        if path:
+            return self._follow_planned_path(pose, path, scan)
         front = closest_ahead(scan)
 
         # OBSTACLE_STOP_M is the hard stop, WANDER_TURN_M is an early
@@ -181,14 +245,26 @@ class Controller(ControlModule):
             )
 
         # The team's interface explicitly specifies wandering on empty path.
-        if not path:
-            return to_wheel_speeds(cfg.CRUISE_SPEED_MPS, 0.0)
+        return to_wheel_speeds(cfg.CRUISE_SPEED_MPS, 0.0)
+
+    def _follow_planned_path(self, pose: Pose, path: Path, scan: LidarScan) -> WheelSpeeds:
+        """Pure pursuit along a planned path, with obstacle safety.
+
+        The planner has already kept the path clear of mapped walls, so only
+        what is actually in the robot's way counts (a strip as wide as the
+        robot), and it slows the robot rather than steering it off the path.
+        Turning away from a wall just past a corner, then back to the path,
+        can otherwise repeat for ever without the robot ever moving.
+        """
+        self._avoiding = False
+        front = closest_in_path(scan, cfg.CONTROL_PATH_HALF_WIDTH_M)
 
         # Stop once at the FINAL goal, even if the earlier waypoints are behind.
         goal_x, goal_y = path[-1]
         final_distance = math.hypot(goal_x - pose.x, goal_y - pose.y)
         if final_distance <= cfg.WAYPOINT_REACHED_M:
             return WheelSpeeds(left=0.0, right=0.0)
+        self._blocked = front <= cfg.OBSTACLE_STOP_M
 
         target = pure_pursuit_target(pose, path)
         tx, ty = target
@@ -198,14 +274,20 @@ class Controller(ControlModule):
 
         # Align before translating on sharp turns. Pure pursuit otherwise
         # approaches zero forward AND angular speed for a sideways target.
-        if abs(heading_error) > math.radians(cfg.PATH_ALIGN_ANGLE_DEG):
-            return to_wheel_speeds(
-                0.0,
-                math.copysign(cfg.MAX_TURN_RATE, heading_error),
-            )
+        # Also turn on the spot (towards the path) if something is right in front.
+        if abs(heading_error) > math.radians(cfg.PATH_ALIGN_ANGLE_DEG) or front <= cfg.OBSTACLE_STOP_M:
+            if abs(heading_error) < 1e-3:
+                turn = self._clearance_side(scan)   # straight at it: go round the clearer side
+            else:
+                turn = math.copysign(1.0, heading_error)
+            return to_wheel_speeds(0.0, turn * cfg.MAX_TURN_RATE)
 
         # Reduce forward velocity on sharp bends and when reaching the goal.
         forward = cfg.CRUISE_SPEED_MPS * max(0.0, math.cos(heading_error))
+        # ...and when something is in the way before the next bit of path.
+        if front < min(cfg.WANDER_TURN_M, target_distance + cfg.OBSTACLE_STOP_M):
+            forward *= clamp((front - cfg.OBSTACLE_STOP_M)
+                             / max(cfg.WANDER_TURN_M - cfg.OBSTACLE_STOP_M, 1e-9), 0.2, 1.0)
         if final_distance < cfg.LOOKAHEAD_M:
             forward *= clamp(
                 final_distance / cfg.LOOKAHEAD_M, 0.0, 1.0

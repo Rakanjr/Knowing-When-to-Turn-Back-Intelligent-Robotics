@@ -14,6 +14,8 @@ import math
 from pathlib import Path
 from typing import Optional
 
+import numpy as np
+
 from robot import config as cfg
 from robot.interfaces import (
     LidarScan,
@@ -178,11 +180,21 @@ class Slam(SlamModule):
 
         # Wheel prediction alone never commits observations to the global map.
         self.registration.predict(odom)
-        self.localiser.update(odom, scan, self.map)
+        particle_pose, _ = self.localiser.update(odom, scan, self.map)
         map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
         if self.step == 1 or self.step % map_interval == 0:
+            # Start every match from the particle filter's estimate, not from a
+            # separate wheel-only track: with nothing to match for a while that track
+            # can drift metres while the particles (also scored against the map)
+            # stay right, and the next match would then drag the particles to it.
+            # Not for the very first scan: the start pose on the charger is exact,
+            # and that scan is the landmark the docking check matches against.
+            if self.registration.initialised:
+                self.registration.pose = particle_pose
             alignment = self.registration.align(scan)
-            self.tracking_ok = alignment.accepted
+            # Too little to match (open space) is not lost: the wheels carry on, and
+            # rotating on the spot to "rescan" would only add heading error.
+            self.tracking_ok = alignment.accepted or not alignment.informative
             self.match_rmse = alignment.rmse
             self.match_inliers = alignment.inlier_ratio
             if alignment.accepted:
@@ -191,11 +203,26 @@ class Slam(SlamModule):
                 # poses into a shared map paints multiple copies of the same wall.
                 if mapping_pose is None:
                     self.map = self.mapper.update(scan, alignment.pose)
+            elif alignment.extends and mapping_pose is None:
+                # A new area: nothing mapped to match yet. Map it from the current
+                # estimate so the next scans have something to match against
+                # (but don't pull the particles to this uncertain pose).
+                self.map = self.mapper.update(scan, alignment.pose)
             # True-pose runs build the map from the true position instead.
             if mapping_pose is not None:
                 self.map = self.mapper.update(scan, mapping_pose)
         self.pose, uncertainty, self.last_covariance = summarise_particles(
             self.localiser.particles, self.localiser.weights)
+        # The particle spread stays at about a centimetre, because every accepted
+        # alignment pulls the particles together, so it can't warn that the map
+        # itself has drifted. Report the registration's accumulated uncertainty
+        # instead: it grows with wheel motion and only comes down when the robot
+        # recognises somewhere it has been before with more certainty.
+        accumulated = self.registration.covariance
+        uncertainty = Uncertainty(
+            position_std=math.sqrt(max(float(np.trace(accumulated[:2, :2])), 0.)),
+            heading_std=math.sqrt(max(float(accumulated[2, 2]), 0.)),
+            effective_particles=uncertainty.effective_particles)
         self.last_localiser_pose = self.pose
         self.last_localiser_uncertainty = uncertainty
         output = SlamOutput(self.pose, self.map, uncertainty)

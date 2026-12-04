@@ -16,10 +16,11 @@ class ReturnRouteGuard:
             self.waiting = False
             return route_m
         self.missing_s += dt
-        self.waiting = True
         self.last_route += abs(wheel_distance_m)
-        # This distance is for the energy estimate only. Navigation continues
-        # to report no path and rotates to collect fresh observations.
-        if self.missing_s <= cfg.HOME_ROUTE_RESCAN_S:
-            return self.last_route
-        return math.inf
+        # Rescan (rotate for fresh observations) only for a short while: a robot
+        # that spins until the route reappears can spin until the battery dies.
+        self.waiting = self.missing_s <= cfg.HOME_ROUTE_RESCAN_S
+        # For the energy estimate only: the robot can always get home by going
+        # back the way it came, so the last route plus everything driven since
+        # is a safe upper bound, however long the planner has no route.
+        return self.last_route

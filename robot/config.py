@@ -17,7 +17,7 @@ SEED = 0
 #   baseline:  RESERVE_MODE = "fixed",       USE_TRUE_POSE = False
 #   ours:      RESERVE_MODE = "uncertainty", USE_TRUE_POSE = False
 #   true_pose: RESERVE_MODE = "uncertainty", USE_TRUE_POSE = True
-RESERVE_MODE = "fixed"
+RESERVE_MODE = "uncertainty"
 
 # Use the true position from Webots instead of SLAM's estimate.
 # Normal exploration uses only SLAM. True pose is an explicit experiment
@@ -95,6 +95,10 @@ WAYPOINT_REACHED_M = 0.15
 LOOKAHEAD_M = 0.35        # pure pursuit look-ahead distance
 OBSTACLE_STOP_M = 0.25    # stop and turn if something is closer than this ahead
 WANDER_TURN_M = 0.55      # draft controller turns away below this
+# When following a path, only obstacles this close to the robot's centre line
+# count as in its way: half the Burger's width (~9 cm) plus 2 cm. Wider, and a
+# wall right beside the robot (14-15 cm away) stops it and it turns forever.
+CONTROL_PATH_HALF_WIDTH_M = 0.11
 
 # Planner (Rakan)
 ROBOT_RADIUS_M = 0.11       # half the Burger's diagonal (~14 x 18 cm); paths never get closer than this to an obstacle
@@ -103,6 +107,10 @@ OCC_OCCUPIED_MIN = 0.65     # DECIDE: map cell is occupied above this; in betwee
 PLAN_RESOLUTION_M = 0.10    # DECIDE: planner grid cell size, a whole multiple of MAP_RESOLUTION_M
 MIN_FRONTIER_SIZE_M = 0.30  # DECIDE: ignore frontiers shorter than this (wider than the robot)
 FRONTIER_SWITCH_M = 1.0     # DECIDE: only change target if the new one is this much closer
+FRONTIER_VIEW_RADIUS_M = 1.0  # a frontier the robot can't reach is looked at from within this distance
+FRONTIER_PROGRESS_M = 0.2     # give up on a target the robot hasn't got this much closer to...
+FRONTIER_PROGRESS_UPDATES = 94  # ...in this many planner updates (about 30 s)
+FRONTIER_MAX_TRIES = 2        # a target given up on this many times is never chosen again
 
 # --------------------------------------------------------------------------
 # Battery (Yuhao)
@@ -115,9 +123,9 @@ BATTERY_CAPACITY = 100.0
 DRAIN_PER_METRE = 0.875  # plain number: the battery test tool can't read a formula
 DRAIN_PER_SECOND = 0.01
 
-FIXED_RESERVE = 5.0             # baseline: always keep this much spare
-UNCERTAINTY_BASE_RESERVE = 2.0  # ours: reserve = base + gain * position_std
-UNCERTAINTY_GAIN = 10.0         # extra reserve per metre of position spread
+FIXED_RESERVE = 3.0             # baseline: always keep this much spare
+UNCERTAINTY_BASE_RESERVE = 3.5  # ours: reserve = base + gain * position_std
+UNCERTAINTY_GAIN = 5.0         # extra reserve per metre of position spread
 
 # --------------------------------------------------------------------------
 # Office presets (Abdullah), from the proposal
@@ -158,10 +166,17 @@ STUCK_WINDOW_STEPS = 64
 STUCK_DISTANCE_M = 0.03
 STUCK_COMMAND_MPS = 0.05
 RECOVERY_TURN_STEPS = 40
+# Turned more than this in the last STUCK_SPIN_STEPS steps (~10 s) while moving
+# less than STUCK_SPIN_DISTANCE_M: back away (STUCK_REVERSE_M, if clear behind).
+STUCK_SPIN_STEPS = 313
+STUCK_SPIN_TURN_RAD = 6.3
+STUCK_SPIN_DISTANCE_M = 0.10
+STUCK_REVERSE_M = 0.20
 
 FRONTIER_RETRY_UPDATES = 100
 
-HOME_ROUTE_RESCAN_S = 10.0
+HOME_ROUTE_RESCAN_S = 10.0   # rotate in place for at most this long when the route home is lost
+TRACKING_RESCAN_S = 5.0      # ... and for at most this long when SLAM tracking is lost
 
 # Registration against retained observations, never a generated environment map.
 REG_BEAM_STEP = 2
@@ -175,8 +190,60 @@ REG_MIN_INLIER_RATIO = 0.55
 REG_MAX_RMSE_M = 0.055
 REG_MAX_SHIFT_M = 0.25
 REG_MAX_TURN_RAD = 0.25
-REG_PRIOR_POSITION_STD_M = 0.15
-REG_PRIOR_HEADING_STD_RAD = 0.1
+# Expected wheel-odometry error since the last accepted alignment: a base
+# value plus a share of the distance driven / angle turned since then.
+# Measured on practice runs: distance is accurate to about 1% (it reads ~1%
+# short), but turning on the spot reads ~10% too much, and a robot pushing
+# against a wall can report turns that never happened, so heading is trusted less.
+REG_PRIOR_POSITION_STD_M = 0.01
+REG_PRIOR_POSITION_PER_M = 0.02
+REG_PRIOR_HEADING_STD_RAD = 0.05   # a collision can turn the robot several degrees at once
+REG_PRIOR_HEADING_PER_M = 0.01
+REG_PRIOR_HEADING_PER_RAD = 0.1
+REG_GATE_SIGMAS = 3.0          # jump limits widen to this many odometry std devs
+# After a bad match, try other headings: the search widens with every failure in a row.
+REG_RECOVERY_TURN_PER_FAILURE = 0.1
+REG_RECOVERY_HEADING_STEP_RAD = 0.1
+REG_RECOVERY_CANDIDATES = 3
+REG_RECOVERY_MIN_INLIER_RATIO = 0.75   # stricter than a normal match: it is a bigger leap
+REG_RECOVERY_MAX_RMSE_M = 0.035
+REG_RECOVERY_MAX_TURN_RAD = 0.8        # ~45 deg: never search far enough to accept a corridor turned round
+# Loop closure: a very good match too far from the wheel estimate is accepted
+# once this many alignments in a row agree on the same correction.
+REG_CLOSURE_MIN_INLIER_RATIO = 0.85
+REG_CLOSURE_MAX_RMSE_M = 0.02
+REG_CLOSURE_AGREE_M = 0.05
+REG_CLOSURE_AGREE_RAD = 0.03
+REG_CLOSURE_CONFIRMATIONS = 3
+REG_CLOSURE_SIGMAS = 5.0   # and only within this many std devs of the accumulated uncertainty
+REG_CLOSURE_MAX_M = 1.0    # and never more than this (wrong matches seen jumped 1.8 m and 3 m)
+# Near the charger the scan is also matched straight against the first one, taken
+# on the charger before any drift, so the robot doesn't "dock" in the wrong place.
+REG_HOME_CHECK_RADIUS_M = 1.0   # do it within this distance of the start
+REG_HOME_SEARCH_M = 1.0         # search positions this far either way (0.6 missed a 0.9 m drift)
+REG_HOME_MIN_INLIER_RATIO = 0.9
+REG_HOME_MAX_RMSE_M = 0.03
+REG_HOME_MIN_COVERAGE = 0.6     # share of the first scan the match must explain
+# Reported pose uncertainty (what the adaptive reserve uses): grows with wheel
+# motion (variance per metre / per radian), and an alignment can only bring it
+# down to the uncertainty of the keyframes it matched.
+UNC_START_POSITION_STD_M = 0.005
+UNC_START_HEADING_STD_RAD = 0.003
+UNC_POSITION_VAR_PER_M = 0.0004
+UNC_HEADING_VAR_PER_M = 0.0001
+UNC_HEADING_VAR_PER_RAD = 0.0025
+UNC_KEYFRAME_POSITION_STD_M = 0.015 # added each time a keyframe is placed (tuned on practice runs:
+                                    # true error within 2 std 84% of the time, rank correlation 0.83)
+UNC_KEYFRAME_HEADING_STD_RAD = 0.0
+REG_NORMAL_HALF_WINDOW = 2     # line fit over 2 * this + 1 consecutive returns
+REG_NORMAL_MAX_SPREAD_M = 0.01 # returns further than this from the line: no normal
+# A scan only corrects the position along directions it measures with at least
+# this much information (about this many well-matched points facing that way).
+# Measured: ~3 along a narrow corridor, ~30 in rooms and open corridors.
+REG_MIN_DIRECTION_INFO = 10.0
+# Match quality is judged on the returns that overlap the mapped keyframes
+# (inlier ratio = good / overlapping); fewer overlapping returns than this: no verdict.
+REG_MIN_OVERLAP_POINTS = 30
 REG_POINT_STD_M = 0.025
 REG_KEYFRAME_DISTANCE_M = 0.45
 REG_KEYFRAME_ANGLE_RAD = 0.35
