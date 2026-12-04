@@ -11,9 +11,28 @@ A wheeled robot explores an office it has never seen, builds a map with particle
  
 ## Getting started
 1. Install **Webots R2025a** and **Python 3 (64-bit)**. Everyone uses the same versions.
-2. Clone the repo and switch to your branch: `git checkout dev/yourname`
+2. Clone the repo. The `main` branch has the finished, working code.
 3. Install the Python packages: `pip install -r requirements.txt`
-4. In Webots, open `worlds/test_office.wbt` and press play. The robot should drive around, and the console should print a status line every 5 seconds.
+4. In Webots, set **Tools > Preferences > General > Python command** to the same Python you installed the packages into.
+
+### Running one office (example: medium office, seed 0)
+Each office has its own world file, `worlds/gen_<office>_seed<N>.wbt`:
+
+- **Offices:** `small`, `medium`, `large`, `large_low` (the `large_low` office starting with 60% battery).
+- **Seeds:** `0`-`9` are the seeds used for the reported results. `100`-`104` were for tuning.
+
+1. Choose the version in `robot/config.py` (see [Running the three versions](#running-the-three-versions)). By default it runs **ours**: `RESERVE_MODE = "uncertainty"` and `USE_TRUE_POSE = False`.
+2. In Webots, open `worlds/gen_medium_seed0.wbt` with **File > Open World** and press play. The world file already passes `--preset=medium --seed=0` to the robot, so there is no need to change `PRESET` or `SEED` in `config.py`.
+3. The console prints an `[explorer]` status line every 5 simulated seconds. The run ends when the robot docks, its battery runs out, or the time limit is reached.
+4. Each run adds one row to `results/runs.csv` and saves the final map in `results/`.
+
+To run without the Webots window, set `QUIT_WHEN_DONE = True` in `robot/config.py` so Webots closes when the run ends, then run this from the repo root (on a Mac, `webots` is `/Applications/Webots.app/Contents/MacOS/webots`):
+
+```bash
+webots --batch --mode=fast --no-rendering worlds/gen_medium_seed0.wbt
+```
+
+For a quick check that everything works, `worlds/test_office.wbt` is a small hand-made office.
 
 ## Branches
 | Branch | Purpose |
