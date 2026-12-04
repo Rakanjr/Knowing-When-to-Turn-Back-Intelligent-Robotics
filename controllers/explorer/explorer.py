@@ -17,10 +17,12 @@ Webots runs this file from controllers/explorer/, so the repo root is added
 to the import path to reach the `robot` package.
 """
 
+import argparse
 import csv
 import math
 import sys
 from pathlib import Path as FilePath
+from datetime import datetime
 
 ROOT = FilePath(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
@@ -31,13 +33,17 @@ from controller import Supervisor  # noqa: E402  (provided by Webots)
 
 from robot import config as cfg  # noqa: E402
 from robot.interfaces import (  # noqa: E402
-    BatteryState, LidarScan, Pose, RunResult, WheelSpeeds,
+    BatteryState, LidarScan, Pose, RunResult, Uncertainty, WheelSpeeds,
 )
 from robot.battery.battery import Battery  # noqa: E402
 from robot.control.controller import Controller  # noqa: E402
+from robot.control.route_guard import ReturnRouteGuard
+from robot.control.energy import equivalent_wheel_travel
 from robot.control.odometry import Odometry  # noqa: E402
 from robot.planning.planner import Planner  # noqa: E402
 from robot.slam.slam import Slam  # noqa: E402
+from robot.slam.visualization import MatplotlibMapViewer
+import json
 
 
 # --------------------------------------------------------------------------
@@ -109,6 +115,22 @@ def save_result(result: RunResult) -> None:
 # --------------------------------------------------------------------------
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--preset", choices=cfg.PRESETS, default=cfg.PRESET)
+    parser.add_argument("--seed", type=int, default=cfg.SEED)
+    parser.add_argument("--pose-source", choices=("slam", "true"),
+                        default="true" if cfg.USE_TRUE_POSE else "slam")
+    parser.add_argument("--compare-maps", action="store_true")
+    parser.add_argument("--record-scans", action="store_true")
+    parser.add_argument("--no-map-view", action="store_true")
+    parser.add_argument("--seconds", type=float, default=cfg.MAX_SIM_TIME_S)
+    parser.add_argument("--quit-when-done", action="store_true")
+    args = parser.parse_args()
+    if args.seconds <= 0:
+        parser.error("--seconds must be positive")
+    cfg.PRESET, cfg.SEED = args.preset, args.seed
+    cfg.USE_TRUE_POSE = args.pose_source == "true"
+    np.random.seed(cfg.SEED)
     robot = Supervisor()
     timestep_ms = int(robot.getBasicTimeStep())
     dt = timestep_ms / 1000.0
@@ -116,6 +138,13 @@ def main() -> None:
     left_motor = get_device(robot, cfg.LEFT_MOTOR)
     right_motor = get_device(robot, cfg.RIGHT_MOTOR)
     for motor in (left_motor, right_motor):
+        if cfg.MAX_WHEEL_SPEED > motor.getMaxVelocity():
+            node = robot.getFromDevice(motor._tag)
+            field = node.getField("maxVelocity") if node is not None else None
+            if field is None:
+                raise RuntimeError("The requested speed needs an editable simulated motor limit")
+            field.setSFFloat(cfg.MAX_WHEEL_SPEED)
+        motor.setAcceleration(cfg.WHEEL_ACCELERATION_RAD_S2)
         motor.setPosition(float("inf"))  # velocity control
         motor.setVelocity(0.0)
 
@@ -134,14 +163,87 @@ def main() -> None:
 
     odometry = Odometry()
     slam = Slam()
+
+    # --------------------------------------------------
+    # Ground-truth and uncertainty experiment logger
+    # --------------------------------------------------
+
+    if args.compare_maps and self_node is None:
+        raise RuntimeError(
+            "Ground-truth experiment requires Supervisor TRUE "
+            "in the Webots robot model."
+        )
+
+    run_id = datetime.now().strftime("%Y%m%d_%H%M%S") + "_" + args.pose_source
+
+    quality_log_path = (
+        ROOT / "results" /
+        f"slam_quality_{cfg.PRESET}_seed{cfg.SEED}_{run_id}.csv"
+    )
+
+    quality_log_path.parent.mkdir(parents=True, exist_ok=True)
+
+    quality_log_file = quality_log_path.open(
+        "w", newline="", encoding="utf-8"
+    )
+
+    quality_fields = [
+        "sim_time_s",
+        "distance_m",
+        "est_x",
+        "est_y",
+        "true_x",
+        "true_y",
+        "error_m",
+        "est_theta",
+        "true_theta",
+        "heading_error_rad",
+        "pos_std_m",
+        "heading_std_rad",
+        "n_eff",
+        "wheel_forward_m", "wheel_rotation_rad",
+        "registered_x", "registered_y", "registered_theta", "battery_wheel_travel_m",
+        "tracking_ok", "match_rmse_m", "match_inlier_ratio",
+    ]
+
+    quality_writer = csv.DictWriter(
+        quality_log_file,
+        fieldnames=quality_fields
+    )
+
+    quality_writer.writeheader()
+    quality_log_file.flush()
+
+    print(f"[experiment] Quality log: {quality_log_path}")
+
+    # Initialise the SLAM map viewer
+    if args.compare_maps:
+        from team.jidnyesh.map_comparison import MapComparison, PairedMapViewer
+    comparison = MapComparison(ROOT / "results" / f"comparison_{run_id}",
+                               cfg.PRESET, cfg.SEED) if args.compare_maps else None
+    map_viewer = None
+    map_trail = None
+    if not args.no_map_view:
+        map_viewer = (PairedMapViewer(comparison) if comparison is not None
+                      else MatplotlibMapViewer(title="SLAM Occupancy Grid", pause_s=0.001))
+        if comparison is None and hasattr(map_viewer, "ax"):
+            map_trail, = map_viewer.ax.plot([], [], color="#d69c00", lw=1,
+                                             label="Visited trail")
+            map_viewer.ax.legend(loc="upper right")
+    reference_mapper = comparison.reference if comparison else None
+
+
     planner = Planner()
     battery = Battery()
     control = Controller()
+    route_guard = ReturnRouteGuard()
 
     # One step so the encoders and lidar have their first readings.
     robot.step(timestep_ms)
     odometry.reset(left_encoder.getValue(), right_encoder.getValue())
 
+    print(f"[explorer] pose_source={args.pose_source} reference_evaluator={args.compare_maps} "
+          f"cruise={cfg.CRUISE_SPEED_MPS:.4f}m/s motor_limit={left_motor.getMaxVelocity():.4f}rad/s")
     print(f"[explorer] preset={cfg.PRESET} seed={cfg.SEED} version={version_name()} "
           f"timestep={timestep_ms} ms, lidar beams={len(angles)}")
 
@@ -151,7 +253,10 @@ def main() -> None:
     distance_m = 0.0
     error_sum, error_count = 0.0, 0
     next_log = 0.0
+    next_view = 0.0
+    recorded_ranges, recorded_odometry = [], []
     outcome = "timeout"
+    lost_s = 0.0  # how long SLAM tracking has been lost
 
     while robot.step(timestep_ms) != -1:
         step += 1
@@ -160,15 +265,60 @@ def main() -> None:
         # 1-2. Sensors and odometry
         odom = odometry.update(left_encoder.getValue(), right_encoder.getValue())
         scan = read_scan(lidar, angles)
+        if args.record_scans:
+            recorded_ranges.append(scan.ranges.astype(np.float32))
+            recorded_odometry.append((odom.forward, odom.rotation))
         
 
         # 3. SLAM
-        estimate = slam.update(odom, scan)
+        # The true pose is only logged, unless this is a true-pose run.
         true_pose = read_true_pose(self_node) if self_node is not None else None
+        estimate = slam.update(odom, scan,
+                               mapping_pose=true_pose if cfg.USE_TRUE_POSE else None)
+
+        if map_viewer is not None and t >= next_view:
+            if map_trail is not None:
+                if planner.trail:
+                    map_trail.set_data(*zip(*planner.trail))
+                rows, cols = np.nonzero(estimate.map.grid != .5)
+                if rows.size:
+                    margin = cfg.MAP_VIEW_MARGIN_M
+                    grid = estimate.map
+                    map_viewer.ax.set_xlim(grid.origin_x + cols.min() * grid.resolution - margin,
+                                           grid.origin_x + (cols.max() + 1) * grid.resolution + margin)
+                    map_viewer.ax.set_ylim(grid.origin_y + rows.min() * grid.resolution - margin,
+                                           grid.origin_y + (rows.max() + 1) * grid.resolution + margin)
+            map_viewer.update(estimate.map, estimate.pose)
+            next_view = t + cfg.MAP_VIEW_INTERVAL_S
+
+        
+    
+
+        if step == 1 and true_pose is not None:
+            np.savez(ROOT / "results" / f"first_scan_{run_id}.npz",
+                     ranges=scan.ranges, angles=scan.angles,
+                     pose=[true_pose.x, true_pose.y, true_pose.theta],
+                     min_range=scan.min_range, max_range=scan.max_range)
+        map_interval = max(1, int(getattr(cfg, "MAP_UPDATE_INTERVAL", 3)))
+        if reference_mapper is not None and (step == 1 or step % map_interval == 0):
+            reference_mapper.update(scan, true_pose)
+
+        # Use a map and navigation pose expressed in the same frame.
         pose = true_pose if cfg.USE_TRUE_POSE else estimate.pose
+
+        # Calculate the actual position and heading errors.
+        position_error = (estimate.pose.distance_to(true_pose.x, true_pose.y)
+                          if true_pose is not None else math.nan)
+
+        heading_error = abs(
+            (estimate.pose.theta - true_pose.theta + math.pi)
+            % (2.0 * math.pi) - math.pi
+        ) if true_pose is not None else math.nan
+
         if true_pose is not None:
-            error_sum += estimate.pose.distance_to(true_pose.x, true_pose.y)
+            error_sum += position_error
             error_count += 1
+
 
         # 4. Planner
         if plan is None or step % cfg.PLAN_EVERY_STEPS == 0:
@@ -177,21 +327,92 @@ def main() -> None:
         # 5. Battery
         moved = abs(odom.forward)
         distance_m += moved
-        status = battery.update(moved, dt, plan.route_home_m, estimate.uncertainty, pose)
+
+        # Record ground-truth error and uncertainty at the same timestep.
+        quality_writer.writerow({
+            "sim_time_s": round(t, 3),
+            "distance_m": round(distance_m, 4),
+            "wheel_forward_m": odom.forward,
+            "wheel_rotation_rad": odom.rotation,
+            "registered_x": slam.registration.pose.x,
+            "registered_y": slam.registration.pose.y,
+            "registered_theta": slam.registration.pose.theta,
+            "battery_wheel_travel_m": equivalent_wheel_travel(odom),
+            "tracking_ok": slam.tracking_ok,
+            "match_rmse_m": slam.match_rmse,
+            "match_inlier_ratio": slam.match_inliers,
+
+            "est_x": round(estimate.pose.x, 5),
+            "est_y": round(estimate.pose.y, 5),
+
+            "true_x": (round(true_pose.x, 5) if true_pose is not None else ""),
+            "true_y": (round(true_pose.y, 5) if true_pose is not None else ""),
+
+            "error_m": round(position_error, 5),
+
+            "est_theta": round(estimate.pose.theta, 5),
+            "true_theta": (round(true_pose.theta, 5) if true_pose is not None else ""),
+
+            "heading_error_rad": round(heading_error, 5),
+
+            "pos_std_m": round(
+                estimate.uncertainty.position_std, 6
+            ),
+
+            "heading_std_rad": round(
+                estimate.uncertainty.heading_std, 6
+            ),
+
+            "n_eff": round(
+                estimate.uncertainty.effective_particles, 2
+            ),
+        })
+
+        # Flush each row so data is preserved if Webots stops unexpectedly.
+        if step % 100 == 0:
+            quality_log_file.flush()
+
+        # Early exploration completion follows the normal RETURN/DOCKED
+        # transition, instead of sitting on the charger in EXPLORE.
+        if plan.exploration_done and battery.state == BatteryState.EXPLORE:
+            battery.state = BatteryState.RETURN
+        energy_route_m = route_guard.update(plan.route_home_m, moved, dt)
+        battery.set_return_path(pose, plan.path_home)
+        status = battery.update(
+            equivalent_wheel_travel(odom),
+            dt,
+            energy_route_m,
+            # True-pose runs know exactly where they are: no position uncertainty,
+            # so the reserve is just the base (separates reserve failures from SLAM ones).
+            Uncertainty(0.0, 0.0, cfg.NUM_PARTICLES) if cfg.USE_TRUE_POSE else estimate.uncertainty,
+            pose
+        )
 
         # 6. Choose a path and drive it
         if status.state == BatteryState.EXPLORE:
             # DECIDE: when nothing is left to explore, go home early.
             path = plan.path_home if plan.exploration_done else plan.path_to_frontier
         elif status.state == BatteryState.RETURN:
-            path = plan.path_home
+            # No route home on the map (SLAM drift can wall it off): head straight
+            # for the charger and let obstacle avoidance steer, rather than stop.
+            path = plan.path_home or [(cfg.CHARGER_X, cfg.CHARGER_Y)]
         else:
             path = []
 
+        # Tracking lost: rotate in place for a fresh view, but only briefly. The
+        # wheels are accurate to about 1%, so after that it carries on with them
+        # while scan matching keeps trying to recover.
+        lost_s = lost_s + dt if not slam.tracking_ok and not cfg.USE_TRUE_POSE else 0.0
         if status.state in (BatteryState.DOCKED, BatteryState.DEAD):
             speeds = WheelSpeeds(0.0, 0.0)
+        elif 0.0 < lost_s <= cfg.TRACKING_RESCAN_S or route_guard.waiting:
+            from robot.control.controller import to_wheel_speeds
+            speeds = to_wheel_speeds(0., cfg.MAX_TURN_RATE)
         else:
             speeds = clip_speeds(control.update(pose, path, scan))
+
+        if control.recovery_started:
+            planner.defer_target()
 
         # 7. Motors
         left_motor.setVelocity(speeds.left)
@@ -201,7 +422,23 @@ def main() -> None:
             print(f"[explorer] t={t:7.1f}s  state={status.state.value:7s}  "
                   f"battery={status.level:6.1f}  reserve={status.reserve:5.1f}  "
                   f"pose=({pose.x:+.2f}, {pose.y:+.2f}, {math.degrees(pose.theta):+.0f} deg)  "
-                  f"home={plan.route_home_m:.1f} m")
+                  f"home={plan.route_home_m:.1f} m "
+                  f"target={planner.target} recovery={control.recovery_started} rescan={route_guard.waiting} "
+                  f"tracking={slam.tracking_ok} match_rmse={slam.match_rmse:.3f}m")
+            if comparison is not None:
+                np.savez(comparison.directory / "latest_scan.npz",
+                         ranges=scan.ranges, angles=scan.angles,
+                         pose=[true_pose.x, true_pose.y, true_pose.theta],
+                         rotation=self_node.getOrientation(), position=self_node.getPosition(),
+                         min_range=scan.min_range, max_range=scan.max_range)
+                metrics = comparison.record(t, slam, true_pose, speeds, status.state,
+                                            path[-1] if path else None)
+                print(f"[maps] SLAM coverage={metrics['slam_coverage']:.3f} "
+                      f"reference coverage={metrics['reference_coverage']:.3f}")
+            slam.mapper.save(str(ROOT / "results" / f"learned_map_{run_id}.npz"))
+            (ROOT / "results" / f"exploration_memory_{run_id}.json").write_text(
+                json.dumps({"trail": planner.trail, "completed_targets": planner.visited}),
+                encoding="utf-8")
             next_log = t + cfg.LOG_EVERY_S
 
         if status.state == BatteryState.DOCKED:
@@ -210,11 +447,46 @@ def main() -> None:
         if status.state == BatteryState.DEAD:
             outcome = "dead"
             break
-        if t >= cfg.MAX_SIM_TIME_S:
+        if t >= args.seconds:
             break
 
+    
     left_motor.setVelocity(0.0)
     right_motor.setVelocity(0.0)
+
+    if args.record_scans and recorded_ranges:
+        np.savez_compressed(ROOT / "results" / f"sensor_recording_{run_id}.npz",
+                            ranges=np.asarray(recorded_ranges), angles=angles,
+                            odometry=np.asarray(recorded_odometry),
+                            min_range=scan.min_range, max_range=scan.max_range, dt=dt)
+
+    # Close the ground-truth experiment CSV.
+    quality_log_file.flush()
+    quality_log_file.close()
+
+    # Close the original SLAM trajectory logger.
+    slam.close()
+
+    # Save the final occupancy grid as an NPZ file.
+    map_npz_path = (
+        ROOT / "results" /
+        f"occupancy_map_{cfg.PRESET}_seed{cfg.SEED}_{run_id}.npz"
+    )
+
+    slam.mapper.save(str(map_npz_path))
+
+    if comparison is not None:
+        comparison.record(robot.getTime(), slam, true_pose, speeds, status.state,
+                          path[-1] if path else None)
+        comparison.close()
+    if map_viewer is not None:
+        map_viewer.update(slam.map, slam.pose)
+        map_viewer.fig.savefig(
+            ROOT / "results" / f"occupancy_map_{cfg.PRESET}_seed{cfg.SEED}_{run_id}.png",
+            dpi=160, bbox_inches="tight")
+        map_viewer.close()
+    print(f"[experiment] Map data saved: {map_npz_path}")
+
 
     result = RunResult(
         preset=cfg.PRESET,
@@ -230,7 +502,7 @@ def main() -> None:
     save_result(result)
     print(f"[explorer] finished: {result}")
 
-    if cfg.QUIT_WHEN_DONE:
+    if cfg.QUIT_WHEN_DONE or args.quit_when_done:
         robot.simulationQuit(0)
 
 

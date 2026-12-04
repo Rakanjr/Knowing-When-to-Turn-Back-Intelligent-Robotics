@@ -1,0 +1,375 @@
+#VRML_SIM R2025a utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/floors/protos/RectangleArena.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/objects/factory/containers/protos/WoodenBox.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/robots/robotis/turtlebot/protos/TurtleBot3Burger.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2025a/projects/devices/robotis/protos/RobotisLds01.proto"
+
+WorldInfo {
+  info [
+    "Intelligent Robotics Group 1: generated office (do not edit by hand)"
+    "preset=medium seed=1 rooms=5 size=20x15 m"
+    "Made by robot/worldgen/generator.py. Regenerate instead of editing."
+  ]
+  basicTimeStep 32
+}
+Viewpoint {
+  orientation 0 1 0 1.5708
+  position 9.00 1.19 26.0
+}
+TexturedBackground {
+}
+TexturedBackgroundLight {
+}
+RectangleArena {
+  translation 9.000 1.190 0
+  floorSize 20.000 15.000
+  wallHeight 0.5
+}
+Solid {
+  translation 0.0 0.0 0.001
+  name "charger pad"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.1 0.7 0.2
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.3 0.3 0.002
+      }
+    }
+  ]
+}
+Solid {
+  translation 3.100 4.795 0.250
+  name "wall 1"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.100 7.790 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 0.100 7.790 0.500
+  }
+}
+Solid {
+  translation 10.850 4.795 0.250
+  name "wall 2"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.100 7.790 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 0.100 7.790 0.500
+  }
+}
+Solid {
+  translation -0.815 0.900 0.250
+  name "wall 3"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.370 0.100 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 0.370 0.100 0.500
+  }
+}
+Solid {
+  translation 4.175 0.900 0.250
+  name "wall 4"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 7.810 0.100 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 7.810 0.100 0.500
+  }
+}
+Solid {
+  translation 11.865 0.900 0.250
+  name "wall 5"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 5.770 0.100 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 5.770 0.100 0.500
+  }
+}
+Solid {
+  translation 17.325 0.900 0.250
+  name "wall 6"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 3.350 0.100 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 3.350 0.100 0.500
+  }
+}
+Solid {
+  translation 8.330 -3.605 0.250
+  name "wall 7"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 0.100 5.410 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 0.100 5.410 0.500
+  }
+}
+Solid {
+  translation -0.330 -0.900 0.250
+  name "wall 8"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 1.340 0.100 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 1.340 0.100 0.500
+  }
+}
+Solid {
+  translation 6.800 -0.900 0.250
+  name "wall 9"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 11.120 0.100 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 11.120 0.100 0.500
+  }
+}
+Solid {
+  translation 16.130 -0.900 0.250
+  name "wall 10"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.85 0.85 0.8
+        roughness 1
+        metalness 0
+      }
+      geometry Box {
+        size 5.740 0.100 0.500
+      }
+    }
+  ]
+  boundingObject Box {
+    size 5.740 0.100 0.500
+  }
+}
+WoodenBox {
+  translation -0.735 8.310 0.395
+  name "furniture 1"
+  size 0.530 0.760 0.790
+}
+WoodenBox {
+  translation 1.320 7.110 0.210
+  name "furniture 2"
+  size 1.380 0.660 0.420
+}
+WoodenBox {
+  translation 2.640 2.945 0.365
+  name "furniture 3"
+  size 0.820 0.810 0.730
+}
+WoodenBox {
+  translation -0.580 3.410 0.365
+  name "furniture 4"
+  size 0.840 1.260 0.730
+}
+WoodenBox {
+  translation 2.790 5.475 0.340
+  name "furniture 5"
+  size 0.520 0.910 0.680
+}
+WoodenBox {
+  translation 5.470 6.265 0.270
+  name "furniture 6"
+  size 1.020 0.550 0.540
+}
+WoodenBox {
+  translation 10.245 1.245 0.300
+  name "furniture 7"
+  size 1.110 0.590 0.600
+}
+WoodenBox {
+  translation 4.700 8.330 0.275
+  name "furniture 8"
+  size 1.240 0.720 0.550
+}
+WoodenBox {
+  translation 10.310 8.460 0.360
+  name "furniture 9"
+  size 0.980 0.460 0.720
+}
+WoodenBox {
+  translation 5.865 3.560 0.215
+  name "furniture 10"
+  size 0.830 1.080 0.430
+}
+WoodenBox {
+  translation 18.665 2.595 0.235
+  name "furniture 11"
+  size 0.670 1.370 0.470
+}
+WoodenBox {
+  translation 13.100 8.345 0.230
+  name "furniture 12"
+  size 1.140 0.690 0.460
+}
+WoodenBox {
+  translation 11.485 1.220 0.240
+  name "furniture 13"
+  size 1.170 0.540 0.480
+}
+WoodenBox {
+  translation 16.695 6.585 0.390
+  name "furniture 14"
+  size 0.630 1.030 0.780
+}
+WoodenBox {
+  translation 11.210 8.460 0.250
+  name "furniture 15"
+  size 0.620 0.460 0.500
+}
+WoodenBox {
+  translation 4.675 -5.130 0.285
+  name "furniture 16"
+  size 0.810 0.540 0.570
+}
+WoodenBox {
+  translation -0.425 -6.070 0.245
+  name "furniture 17"
+  size 1.150 0.480 0.490
+}
+WoodenBox {
+  translation 7.965 -5.845 0.365
+  name "furniture 18"
+  size 0.630 0.930 0.730
+}
+WoodenBox {
+  translation 2.465 -5.985 0.275
+  name "furniture 19"
+  size 0.450 0.650 0.550
+}
+WoodenBox {
+  translation -0.565 -3.270 0.225
+  name "furniture 20"
+  size 0.870 0.840 0.450
+}
+WoodenBox {
+  translation 14.655 -5.995 0.360
+  name "furniture 21"
+  size 0.690 0.630 0.720
+}
+WoodenBox {
+  translation 10.950 -5.695 0.215
+  name "furniture 22"
+  size 0.860 1.230 0.430
+}
+WoodenBox {
+  translation 18.640 -4.665 0.235
+  name "furniture 23"
+  size 0.720 1.370 0.470
+}
+WoodenBox {
+  translation 18.660 -1.360 0.315
+  name "furniture 24"
+  size 0.680 0.820 0.630
+}
+WoodenBox {
+  translation 8.695 -1.635 0.310
+  name "furniture 25"
+  size 0.630 1.370 0.620
+}
+TurtleBot3Burger {
+  translation 0.0 0.0 0
+  rotation 0 0 1 0
+  controller "explorer"
+  controllerArgs [
+    "--preset=medium"
+    "--seed=1"
+  ]
+  supervisor TRUE
+  extensionSlot [
+    RobotisLds01 {
+    }
+  ]
+}

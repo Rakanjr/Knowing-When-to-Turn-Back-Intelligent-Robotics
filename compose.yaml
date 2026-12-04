@@ -1,0 +1,28 @@
+services:
+  webots-sim:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: webots-r2025a-desktop:latest
+    container_name: webots_sim_workspace
+    platform: linux/amd64
+    shm_size: '2gb'
+    ports:
+      - "6080:6080" # Web Desktop GUI: accessible at http://localhost:6080
+    volumes:
+      # Mount the current project repository folder to container workspace
+      - .:/workspace:cached
+      # Persistent volume for downloaded 3D assets/textures (TurtleBot3, office rooms)
+      - webots_cache:/home/developer/.cache
+    environment:
+      - DISPLAY=:1
+      - LIBGL_ALWAYS_SOFTWARE=1
+      - GALLIUM_DRIVER=llvmpipe
+      - QT_X11_NO_MITSHM=1
+      - QTWEBENGINE_DISABLE_SANDBOX=1
+      - WEBOTS_DISABLE_SAVE_PERSPECTIVE_ON_CLOSE=1
+    restart: unless-stopped
+
+volumes:
+  webots_cache:
+
