@@ -58,8 +58,8 @@ This is an integration sketch, not a drop-in implementation until the exact clas
 
 ## Tests
 
-The tests in `tests/test_kangbo_mapping.py` are intended to run from the root of the full team repository, where `robot.interfaces` and `robot.config` are available. 
-Run:```bashpython -m pytest tests/test_kangbo_mapping.py -q```
+The tests in `robot/slam/test_mapping.py` are intended to run from the root of the full team repository, where `robot.interfaces` and `robot.config` are available. 
+Run:```bashpython -m pytest robot/slam/test_mapping.py -q```
 
 This generated package does not include the team's complete Webots project, so Webots end-to-end behaviour and the exact runtime interface still need to be checked in the full repository.
 
